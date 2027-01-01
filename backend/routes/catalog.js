@@ -2,6 +2,7 @@ const express = require('express');
 const { optionalAuth, requireAuth } = require('../middleware/auth');
 const { cleanString } = require('../middleware/security');
 const { logAudit } = require('../db/database');
+const { enrichPlaceGuide, TOURISM_STYLES } = require('../data/encyclopedia');
 
 function rowToPlace(row) {
   return {
@@ -251,7 +252,16 @@ function createCatalogRouter(db) {
     }
 
     return res.json({
-      items: rows.map(rowToPlace),
+      items: rows.map((row) => {
+        const g = enrichPlaceGuide(row, row.region_name, row.region_zone, []);
+        return {
+          ...rowToPlace(row),
+          idealMonths: g.idealMonths,
+          styles: g.styles,
+          foodHighlight: g.food[0],
+        };
+      }),
+      styles: TOURISM_STYLES,
       pagination: {
         page,
         limit,
@@ -350,13 +360,17 @@ function createCatalogRouter(db) {
       .all(row.id, row.category, row.region_zone, row.category)
       .map(rowToPlace);
 
+    const guide = enrichPlaceGuide(row, row.region_name, row.region_zone, spots);
+
     return res.json({
       place: {
         ...rowToPlace(row),
         regionCapital: row.region_capital,
         regionDescription: row.region_description,
-        spots,
+        spotCount: guide.spots.length,
+        spots: guide.spots,
         reviews,
+        guide,
       },
       related,
     });

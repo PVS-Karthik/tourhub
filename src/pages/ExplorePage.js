@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
-import { apiRequest, captureUtmParams, formatINR } from '../lib/api';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { apiRequest, captureUtmParams } from '../lib/api';
 import { useAuth } from '../context/AuthContext';
 import DestinationCard from '../components/DestinationCard';
 import IndiaMapView from '../components/IndiaMapView';
@@ -147,32 +147,6 @@ function ExplorePage({ notify }) {
     }
   };
 
-  const handleAddToTrip = async (place) => {
-    if (!user) {
-      notify('Sign in to build and save trip itineraries.');
-      navigate('/login');
-      return;
-    }
-    try {
-      const listRes = await apiRequest('/api/itineraries');
-      let targetTrip = listRes.itineraries?.[0];
-      if (!targetTrip) {
-        const created = await apiRequest('/api/itineraries', {
-          method: 'POST',
-          body: { title: 'My India Trip', travelers: 2, budgetTier: 'standard' },
-        });
-        targetTrip = created.itinerary;
-      }
-      await apiRequest(`/api/itineraries/${targetTrip.id}/items`, {
-        method: 'POST',
-        body: { placeId: place.id, daysAllocated: place.recommendedDays || 2 },
-      });
-      notify(`Added ${place.city} to "${targetTrip.title}"`);
-    } catch (err) {
-      notify(err.message);
-    }
-  };
-
   const categories = useMemo(
     () => ['All', ...(facets?.categories?.map((c) => c.category) || [])],
     [facets]
@@ -183,11 +157,15 @@ function ExplorePage({ notify }) {
       <section className="hero">
         <div className="container hero-grid">
           <div>
-            <h1>Discover India. Plan Smart. Budget With Confidence.</h1>
+            <h1>Your Living Encyclopedia of India’s Places.</h1>
             <p>
-              Explore all 28 States and 8 Union Territories with curated attractions, daily INR cost estimates,
-              traveler reviews, and a full multi-day trip planner.
+              No price packages — explore all 28 States and 8 Union Territories with rich place histories, live weather,
+              month-by-month season guides, local food, how to reach, and tailored day-by-day state itineraries.
             </p>
+            <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginBottom: 14 }}>
+              <Link to="/seasons" className="btn btn-accent btn-sm">🗓 Best Places by Month</Link>
+              <Link to="/itineraries" className="btn btn-outline btn-sm" style={{ background: 'rgba(255,255,255,0.14)', color: '#fff', borderColor: 'rgba(255,255,255,0.3)' }}>🧭 State Day-by-Day Itineraries</Link>
+            </div>
             <form className="hero-search" onSubmit={handleSearchSubmit}>
               <input
                 type="search"
@@ -212,12 +190,12 @@ function ExplorePage({ notify }) {
               <span>Curated Destinations</span>
             </div>
             <div className="hero-stat">
-              <strong>{facets?.totals?.spots ?? 60}+</strong>
-              <span>Verified Attractions</span>
+              <strong>{facets?.totals?.spots ? `${facets.totals.spots}+` : '150+'}</strong>
+              <span>Attractions &amp; Guides</span>
             </div>
             <div className="hero-stat">
-              <strong>{facets?.totals?.avgDailyCostInr ? formatINR(facets.totals.avgDailyCostInr) : '₹3,200'}</strong>
-              <span>Avg. Daily Budget</span>
+              <strong>Live</strong>
+              <span>Current Weather &amp; Seasons</span>
             </div>
           </div>
         </div>
@@ -354,17 +332,20 @@ function ExplorePage({ notify }) {
 
                 <select
                   className="select"
-                  aria-label="Filter by max daily budget"
-                  value={maxBudget}
+                  aria-label="Filter by season"
+                  value={searchParams.get('season') || ''}
                   onChange={(e) => {
-                    setMaxBudget(e.target.value);
-                    setPage(1);
+                    const next = new URLSearchParams(searchParams);
+                    if (e.target.value) next.set('season', e.target.value);
+                    else next.delete('season');
+                    setSearchParams(next, { replace: true });
+                    if (e.target.value) navigate(`/seasons`);
                   }}
                 >
-                  <option value="">Any Budget</option>
-                  <option value="2500">Under ₹2,500/day</option>
-                  <option value="3500">Under ₹3,500/day</option>
-                  <option value="4500">Under ₹4,500/day</option>
+                  <option value="">All Seasons</option>
+                  <option value="winter">Best in Winter</option>
+                  <option value="summer">Best in Summer</option>
+                  <option value="monsoon">Best in Monsoon</option>
                 </select>
 
                 <select
@@ -378,8 +359,6 @@ function ExplorePage({ notify }) {
                 >
                   <option value="popular">Most Popular</option>
                   <option value="rating">Highest Rated</option>
-                  <option value="budget_asc">Lowest Budget</option>
-                  <option value="budget_desc">Highest Budget</option>
                   <option value="name">Name (A–Z)</option>
                 </select>
 
@@ -436,7 +415,6 @@ function ExplorePage({ notify }) {
                       key={place.id}
                       place={place}
                       onToggleBookmark={handleToggleBookmark}
-                      onAddToTrip={handleAddToTrip}
                     />
                   ))}
                 </div>

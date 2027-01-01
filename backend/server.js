@@ -10,6 +10,8 @@ const createAuthRouter = require('./routes/auth');
 const createCatalogRouter = require('./routes/catalog');
 const createPlannerRouter = require('./routes/planner');
 const createAdminRouter = require('./routes/admin');
+const createWeatherRouter = require('./routes/weather');
+const createGuideRouter = require('./routes/guide');
 
 function createApp(customDb) {
   const db = customDb || getDb();
@@ -79,6 +81,8 @@ function createApp(customDb) {
   const catalogRouter = createCatalogRouter(db);
   app.use('/api/auth', createAuthRouter(db));
   app.use('/api', catalogRouter);
+  app.use('/api', createWeatherRouter(db));
+  app.use('/api', createGuideRouter(db));
   app.use('/api', createPlannerRouter(db));
   app.use('/api', createAdminRouter(db));
 

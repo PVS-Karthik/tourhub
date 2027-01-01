@@ -878,3 +878,137 @@ table.data-table {
     border: 1px solid #ccc;
   }
 }
+
+/* TourHub v3.0 — Encyclopedia, Season Guide, Weather & Day-by-Day Itinerary Styles */
+.season-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--success);
+  background: var(--success-soft);
+  border: 1px solid #b5e4dc;
+  padding: 4px 10px;
+  border-radius: 999px;
+}
+
+.festival-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: #9a5204;
+  background: var(--accent-soft);
+  border: 1px solid #f7d8a6;
+  padding: 3px 9px;
+  border-radius: 999px;
+}
+
+.thought-box {
+  background: linear-gradient(125deg, #f0f7fc 0%, #fff9ef 100%);
+  border: 1px solid #c9dfef;
+  border-left: 5px solid var(--brand);
+  border-radius: var(--radius);
+  padding: 20px 22px;
+  box-shadow: var(--shadow-sm);
+}
+
+.toc-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 20px;
+  padding: 10px 14px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+
+.toc-strip a {
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: var(--brand);
+  padding: 5px 10px;
+  border-radius: 8px;
+  background: var(--brand-soft);
+}
+
+.toc-strip a:hover {
+  background: #d7ebf8;
+}
+
+.season-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(84px, 1fr));
+  gap: 8px;
+}
+
+.season-cell {
+  border-radius: 10px;
+  padding: 10px 8px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  border: 1px solid var(--line);
+  font-size: 0.76rem;
+}
+
+.season-cell strong {
+  font-size: 0.9rem;
+}
+
+.season-cell small {
+  font-size: 0.68rem;
+  opacity: 0.88;
+}
+
+.season-cell.status-best {
+  background: #e6f6f0;
+  border-color: #9ddbc2;
+  color: #0d5b42;
+}
+
+.season-cell.status-good {
+  background: #eef6fc;
+  border-color: #b7daf2;
+  color: #0e4a73;
+}
+
+.season-cell.status-hot,
+.season-cell.status-fair {
+  background: #fef8ea;
+  border-color: #f4dca6;
+  color: #8a5306;
+}
+
+.season-cell.status-avoid {
+  background: #fdf0ee;
+  border-color: #f2c5bd;
+  color: #9a2a1d;
+}
+
+.day-badge {
+  background: var(--ink);
+  color: #fff;
+  font-weight: 800;
+  font-size: 0.82rem;
+  padding: 6px 12px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+.day-timeline {
+  display: grid;
+  gap: 8px;
+  font-size: 0.9rem;
+  color: var(--ink-soft);
+  padding-left: 12px;
+  border-left: 2px solid var(--line);
+}
+
+.weather-card {
+  background: linear-gradient(160deg, #f5faff 0%, #ffffff 75%);
+}

@@ -1,11 +1,11 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { FALLBACK_IMG, formatINR } from '../lib/api';
+import { FALLBACK_IMG } from '../lib/api';
 
-function DestinationCard({ place, onToggleBookmark, onAddToTrip }) {
+function DestinationCard({ place, onToggleBookmark }) {
   return (
     <article className="dest-card">
-      <Link to={`/places/${place.slug}`} className="dest-img-wrap" aria-label={`View ${place.city}`}>
+      <Link to={`/places/${place.slug}`} className="dest-img-wrap" aria-label={`Read guide for ${place.city}`}>
         <img
           src={place.img || FALLBACK_IMG}
           alt={`${place.city}, ${place.regionName}`}
@@ -38,29 +38,22 @@ function DestinationCard({ place, onToggleBookmark, onAddToTrip }) {
           <Link to={`/places/${place.slug}`}>
             <h3 className="dest-title">{place.city}</h3>
           </Link>
-          <span className="rating-pill" title="Average traveler rating">★ {Number(place.rating || 4.5).toFixed(1)}</span>
+          <span className="rating-pill" title="Traveler rating">★ {Number(place.rating || 4.5).toFixed(1)}</span>
         </div>
 
         <div className="dest-meta">
-          {place.regionName} · {place.bestSeason} · {place.spotCount} spots
+          {place.regionName} · Ideal: {place.recommendedDays || 2}d · {Math.max(3, place.spotCount || 0)} highlights
         </div>
 
         <p className="dest-summary">{place.summary}</p>
 
         <div className="dest-footer">
-          <div className="price-tag">
-            {formatINR(place.avgDailyCostInr)} <span>/ day</span>
-          </div>
-          <div style={{ display: 'flex', gap: 6 }}>
-            {onAddToTrip && (
-              <button type="button" className="btn btn-outline btn-sm" onClick={() => onAddToTrip(place)}>
-                + Trip
-              </button>
-            )}
-            <Link to={`/places/${place.slug}`} className="btn btn-primary btn-sm">
-              Explore
-            </Link>
-          </div>
+          <span className="season-pill" title="Best months to visit">
+            🗓 {place.bestSeason}
+          </span>
+          <Link to={`/places/${place.slug}`} className="btn btn-primary btn-sm">
+            Read Guide →
+          </Link>
         </div>
       </div>
     </article>

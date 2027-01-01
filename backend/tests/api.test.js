@@ -261,4 +261,41 @@ describe('TourHub API v2.0', () => {
     assert.equal(pub.json.trip.id, gen.json.itinerary.id);
     assert.equal(pub.json.trip.ownerName, 'Test Traveler');
   });
+
+  it('TourHub v3.0: encyclopedia guide enriches every place with 3+ spots, seasons, food, transit & thoughts', async () => {
+    const r = await api('/api/places/jaipur');
+    assert.equal(r.status, 200);
+    assert.ok(r.json.place.guide);
+    assert.ok(r.json.place.spots.length >= 3);
+    assert.equal(r.json.place.guide.seasonCalendar.length, 12);
+    assert.ok(r.json.place.guide.insiderThoughts.length > 30);
+    assert.ok(r.json.place.guide.howToReach.air);
+    assert.ok(r.json.place.guide.food.length >= 1);
+  });
+
+  it('TourHub v3.0: /api/seasons/recommend & /api/state-itinerary work across states & months', async () => {
+    const sr = await api('/api/seasons/recommend?month=1&style=Heritage%20%26%20Culture');
+    assert.equal(sr.status, 200);
+    assert.equal(sr.json.monthName, 'January');
+    assert.ok(sr.json.bestStates.length >= 1);
+    assert.ok(sr.json.idealPlaces.length >= 5);
+
+    const itn = await api('/api/state-itinerary?region=kerala&days=4&month=11&style=Nature%20%26%20Hills');
+    assert.equal(itn.status, 200);
+    assert.equal(itn.json.region.name, 'Kerala');
+    assert.equal(itn.json.dayPlans.length, 4);
+    assert.ok(itn.json.dayPlans[0].morning && itn.json.dayPlans[0].foodPick);
+    assert.ok(itn.json.verdict.length > 10);
+  });
+
+  it('TourHub v3.0: /api/weather/:slug returns Open-Meteo live weather or honest fallback', async () => {
+    const w = await api('/api/weather/jaipur');
+    assert.equal(w.status, 200);
+    assert.equal(w.json.source, 'Open-Meteo Live Weather');
+    assert.equal(typeof w.json.available, 'boolean');
+    if (w.json.available) {
+      assert.equal(typeof w.json.current.tempC, 'number');
+      assert.equal(w.json.forecast.length, 5);
+    }
+  });
 });

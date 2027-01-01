@@ -79,7 +79,7 @@ afterEach(() => {
 test('renders TourHub navigation, hero headline, regions & destination card', async () => {
   render(<App />);
   expect(screen.getByRole('link', { name: /TourHub/i })).toBeInTheDocument();
-  expect(await screen.findByText(/Discover India\. Plan Smart/i)).toBeInTheDocument();
+  expect(await screen.findByText(/Living Encyclopedia of India/i)).toBeInTheDocument();
   expect(await screen.findByRole('button', { name: 'Heritage' })).toBeInTheDocument();
   expect(await screen.findByRole('heading', { name: 'Jaipur' })).toBeInTheDocument();
 });

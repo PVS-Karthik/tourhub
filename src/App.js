@@ -9,6 +9,8 @@ import SavedPage from './pages/SavedPage';
 import AdminPage from './pages/AdminPage';
 import AuthPage from './pages/AuthPage';
 import SharedTripPage from './pages/SharedTripPage';
+import SeasonsPage from './pages/SeasonsPage';
+import StateItinerariesPage from './pages/StateItinerariesPage';
 import './styles/app.css';
 
 function App() {
@@ -30,6 +32,8 @@ function App() {
               <Route path="/" element={<ExplorePage notify={notify} />} />
               <Route path="/dashboard" element={<Navigate to="/" replace />} />
               <Route path="/places/:slug" element={<PlaceDetailPage notify={notify} />} />
+              <Route path="/seasons" element={<SeasonsPage notify={notify} />} />
+              <Route path="/itineraries" element={<StateItinerariesPage notify={notify} />} />
               <Route path="/planner" element={<PlannerPage notify={notify} />} />
               <Route path="/trips/shared/:token" element={<SharedTripPage />} />
               <Route path="/saved" element={<SavedPage notify={notify} />} />
@@ -40,8 +44,8 @@ function App() {
           </div>
           <footer className="footer">
             <div className="container footer-inner">
-              <span><strong>TourHub v2.0</strong> — Full-Stack India Travel Discovery &amp; Analytics Platform</span>
-              <span>React 19 · Express · Built-in SQLite · JWT RBAC · SEO Sitemap</span>
+              <span><strong>TourHub v3.0</strong> — India Travel Encyclopedia, Live Weather &amp; State Itinerary Atlas</span>
+              <span>28 States · 8 UTs · Open-Meteo Live Weather · Zero Price Packages</span>
             </div>
           </footer>
           {toast && (

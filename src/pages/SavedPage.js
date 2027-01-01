@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { Link } from 'react-router-dom';
-import { apiRequest, formatINR } from '../lib/api';
+import { apiRequest } from '../lib/api';
 import { useAuth } from '../context/AuthContext';
 import DestinationCard from '../components/DestinationCard';
 
@@ -47,7 +47,7 @@ function SavedPage({ notify }) {
       <div className="container page-section">
         <div className="empty-state">
           <h2>Saved Wishlist &amp; Side-by-Side Comparison</h2>
-          <p>Sign in to bookmark destinations and compare costs, seasons, and ratings side by side.</p>
+          <p>Sign in to bookmark destinations and compare seasons, zones, ideal stays, and ratings side by side.</p>
           <Link to="/login" className="btn btn-primary">Sign in</Link>
         </div>
       </div>
@@ -93,7 +93,7 @@ function SavedPage({ notify }) {
                     <th>City</th>
                     <th>State / UT</th>
                     <th>Category</th>
-                    <th>Daily Cost</th>
+                    <th>Zone</th>
                     <th>Ideal Stay</th>
                     <th>Best Season</th>
                     <th>Rating</th>
@@ -105,7 +105,7 @@ function SavedPage({ notify }) {
                       <td><Link to={`/places/${b.slug}`} style={{ color: 'var(--brand)', fontWeight: 700 }}>{b.city}</Link></td>
                       <td>{b.regionName}</td>
                       <td>{b.category}</td>
-                      <td>{formatINR(b.avgDailyCostInr)}</td>
+                      <td>{b.regionZone} India</td>
                       <td>{b.recommendedDays} days</td>
                       <td>{b.bestSeason}</td>
                       <td>★ {Number(b.rating).toFixed(1)}</td>

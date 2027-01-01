@@ -21,10 +21,13 @@ function Navbar() {
 
         <nav className="nav-links" aria-label="Main navigation">
           <NavLink to="/" end className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}>
-            Explore
+            Explore India
           </NavLink>
-          <NavLink to="/planner" className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}>
-            Trip Planner
+          <NavLink to="/seasons" className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}>
+            Best by Month
+          </NavLink>
+          <NavLink to="/itineraries" className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}>
+            State Itineraries
           </NavLink>
           <NavLink to="/saved" className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}>
             Saved
