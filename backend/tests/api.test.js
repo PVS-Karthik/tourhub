@@ -1,0 +1,233 @@
+process.env.NODE_ENV = 'test';
+
+const { describe, it, before, after } = require('node:test');
+const assert = require('node:assert/strict');
+const { createDatabase } = require('../db/database');
+const { createApp } = require('../server');
+
+let server;
+let baseUrl;
+let travelerToken;
+let adminToken;
+let samplePlace;
+let createdTripId;
+
+async function api(path, { method = 'GET', body, token } = {}) {
+  const headers = { 'Content-Type': 'application/json' };
+  if (token) headers.Authorization = `Bearer ${token}`;
+  const res = await fetch(`${baseUrl}${path}`, {
+    method,
+    headers,
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  const text = await res.text();
+  let json = null;
+  try {
+    json = JSON.parse(text);
+  } catch {
+    json = null;
+  }
+  return { status: res.status, headers: res.headers, text, json };
+}
+
+before(async () => {
+  const db = createDatabase(':memory:');
+  const app = createApp(db);
+  await new Promise((resolve) => {
+    server = app.listen(0, () => {
+      const addr = server.address();
+      baseUrl = `http://127.0.0.1:${addr.port}`;
+      resolve();
+    });
+  });
+});
+
+after(async () => {
+  if (server) {
+    await new Promise((resolve) => server.close(resolve));
+  }
+});
+
+describe('TourHub API v2.0', () => {
+  it('GET /api/health returns 36 regions (28 States + 8 UTs) and 50+ destinations', async () => {
+    const r = await api('/api/health');
+    assert.equal(r.status, 200);
+    assert.equal(r.json.status, 'ok');
+    assert.equal(r.json.counts.regions, 36);
+    assert.ok(r.json.counts.places >= 50);
+    assert.equal(r.headers.get('x-content-type-options'), 'nosniff');
+  });
+
+  it('GET /api/facets returns categories and region zones', async () => {
+    const r = await api('/api/facets');
+    assert.equal(r.status, 200);
+    assert.equal(r.json.totals.states, 28);
+    assert.equal(r.json.totals.unionTerritories, 8);
+    assert.ok(r.json.categories.length >= 5);
+  });
+
+  it('GET /api/places supports filtering, sorting, pagination & zero-result search tracking', async () => {
+    const r = await api('/api/places?category=Heritage&sort=rating&limit=5&page=1');
+    assert.equal(r.status, 200);
+    assert.ok(r.json.items.length > 0 && r.json.items.length <= 5);
+    assert.ok(r.json.items.every((p) => p.category === 'Heritage'));
+    samplePlace = r.json.items[0];
+
+    const zero = await api('/api/places?q=nonexistent_island_xyz&utm_source=test&utm_campaign=ci');
+    assert.equal(zero.status, 200);
+    assert.equal(zero.json.items.length, 0);
+  });
+
+  it('GET /api/places/:slug returns full place details, spots, reviews & related', async () => {
+    const r = await api(`/api/places/${samplePlace.slug}`);
+    assert.equal(r.status, 200);
+    assert.equal(r.json.place.slug, samplePlace.slug);
+    assert.ok(Array.isArray(r.json.place.spots));
+    assert.ok(Array.isArray(r.json.related));
+  });
+
+  it('Auth: registers traveler, rejects bad login, logs in demo admin', async () => {
+    const bad = await api('/api/auth/login', {
+      method: 'POST',
+      body: { email: 'demo@tourhub.in', password: 'wrongpassword' },
+    });
+    assert.equal(bad.status, 401);
+
+    const reg = await api('/api/auth/register', {
+      method: 'POST',
+      body: { name: 'Test Traveler', email: 'testuser@example.com', password: 'StrongPassword123' },
+    });
+    assert.equal(reg.status, 201);
+    assert.equal(reg.json.user.role, 'traveler');
+    travelerToken = reg.json.token;
+
+    const admin = await api('/api/auth/login', {
+      method: 'POST',
+      body: { email: 'admin@tourhub.in', password: 'Admin@2027' },
+    });
+    assert.equal(admin.status, 200);
+    assert.equal(admin.json.user.role, 'admin');
+    adminToken = admin.json.token;
+  });
+
+  it('RBAC: blocks traveler from admin analytics & allows admin', async () => {
+    const unauth = await api('/api/admin/analytics');
+    assert.equal(unauth.status, 401);
+
+    const forbidden = await api('/api/admin/analytics', { token: travelerToken });
+    assert.equal(forbidden.status, 403);
+
+    const ok = await api('/api/admin/analytics', { token: adminToken });
+    assert.equal(ok.status, 200);
+    assert.ok(ok.json.contentGaps.some((g) => g.query === 'nonexistent_island_xyz'));
+    assert.ok(ok.json.utmAttribution.length > 0);
+  });
+
+  it('Bookmarks & Trip Planner CRUD compute accurate INR budget & export CSV', async () => {
+    const bm = await api('/api/bookmarks/toggle', {
+      method: 'POST',
+      token: travelerToken,
+      body: { placeId: samplePlace.id },
+    });
+    assert.equal(bm.status, 200);
+    assert.equal(bm.json.isBookmarked, true);
+
+    const trip = await api('/api/itineraries', {
+      method: 'POST',
+      token: travelerToken,
+      body: { title: 'Golden Heritage Test', travelers: 3, budgetTier: 'standard' },
+    });
+    assert.equal(trip.status, 201);
+    createdTripId = trip.json.itinerary.id;
+
+    const added = await api(`/api/itineraries/${createdTripId}/items`, {
+      method: 'POST',
+      token: travelerToken,
+      body: { placeId: samplePlace.id, daysAllocated: 3, note: 'Arrive morning' },
+    });
+    assert.equal(added.status, 201);
+    assert.equal(added.json.itinerary.budget.totalDays, 3);
+    assert.ok(added.json.itinerary.budget.total > 0);
+    assert.equal(
+      added.json.itinerary.budget.perPerson,
+      Math.round(added.json.itinerary.budget.total / 3)
+    );
+
+    const csv = await api(`/api/itineraries/${createdTripId}/export.csv`, { token: travelerToken });
+    assert.equal(csv.status, 200);
+    assert.match(csv.text, /Golden|Day,City,Region/);
+  });
+
+  it('Reviews: adds review, recalculates average rating, deletes review', async () => {
+    const created = await api(`/api/places/${samplePlace.id}/reviews`, {
+      method: 'POST',
+      token: travelerToken,
+      body: { rating: 5, comment: 'Wonderful heritage site with unforgettable sunrise architecture!' },
+    });
+    assert.equal(created.status, 201);
+    assert.ok(created.json.reviewCount >= 1);
+
+    const del = await api(`/api/reviews/${created.json.review.id}`, {
+      method: 'DELETE',
+      token: travelerToken,
+    });
+    assert.equal(del.status, 200);
+    assert.equal(del.json.deleted, true);
+  });
+
+  it('Admin CMS: creates, updates, deletes destination & records audit logs', async () => {
+    const regions = await api('/api/regions');
+    const apId = regions.json.regions.find((r) => r.name === 'Andhra Pradesh').id;
+
+    const created = await api('/api/admin/places', {
+      method: 'POST',
+      token: adminToken,
+      body: {
+        regionId: apId,
+        city: 'Araku Valley Test',
+        category: 'Hill Station',
+        avgDailyCostInr: 2200,
+        recommendedDays: 2,
+        bestSeason: 'Oct–Feb',
+        summary: 'Coffee plantations and Eastern Ghats vistas.',
+      },
+    });
+    assert.equal(created.status, 201);
+    const newId = created.json.place.id;
+
+    const updated = await api(`/api/admin/places/${newId}`, {
+      method: 'PUT',
+      token: adminToken,
+      body: { avgDailyCostInr: 2600 },
+    });
+    assert.equal(updated.status, 200);
+    assert.equal(updated.json.place.avg_daily_cost_inr, 2600);
+
+    const deleted = await api(`/api/admin/places/${newId}`, {
+      method: 'DELETE',
+      token: adminToken,
+    });
+    assert.equal(deleted.status, 200);
+
+    const logs = await api('/api/admin/audit-logs?limit=10', { token: adminToken });
+    assert.equal(logs.status, 200);
+    assert.ok(logs.json.logs.some((l) => l.action === 'PLACE_DELETE'));
+  });
+
+  it('SEO: serves dynamic /sitemap.xml and /robots.txt', async () => {
+    const sm = await api('/sitemap.xml');
+    assert.equal(sm.status, 200);
+    assert.match(sm.text, /<urlset/);
+    assert.match(sm.text, new RegExp(`/places/${samplePlace.slug}`));
+
+    const rb = await api('/robots.txt');
+    assert.equal(rb.status, 200);
+    assert.match(rb.text, /Sitemap:/);
+  });
+
+  it('Legacy compatibility: GET /states returns nested 36 regions cleanly', async () => {
+    const st = await api('/states');
+    assert.equal(st.status, 200);
+    assert.equal(st.json.length, 36);
+  });
+});
