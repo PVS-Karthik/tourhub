@@ -6,7 +6,7 @@ const {
   TOURISM_STYLES,
   REGION_CULTURE,
   enrichPlaceGuide,
-} = require('../data/encyclopedia');
+} = require('../lib/encyclopedia');
 
 function getPlaceSpotsMap(db) {
   const rows = db.prepare('SELECT id, place_id, name, entry_fee_inr, avg_duration_hrs, points_json FROM spots ORDER BY id ASC').all();

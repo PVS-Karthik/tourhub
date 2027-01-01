@@ -2,7 +2,7 @@ const express = require('express');
 const { optionalAuth, requireAuth } = require('../middleware/auth');
 const { cleanString } = require('../middleware/security');
 const { logAudit } = require('../db/database');
-const { enrichPlaceGuide, TOURISM_STYLES } = require('../data/encyclopedia');
+const { enrichPlaceGuide, TOURISM_STYLES } = require('../lib/encyclopedia');
 
 function rowToPlace(row) {
   return {
