@@ -110,6 +110,23 @@ function createCatalogRouter(db) {
     return res.json({ regions: rows });
   });
 
+  // Lightweight Geo coordinates for interactive India map
+  router.get('/map/places', (_req, res) => {
+    const rows = db
+      .prepare(`
+        SELECT p.id, p.city, p.slug, p.category, p.avg_daily_cost_inr AS avgDailyCostInr,
+               p.rating, p.recommended_days AS recommendedDays, p.best_season AS bestSeason,
+               p.lat, p.lng, r.name AS regionName, r.region_zone AS regionZone
+        FROM places p
+        JOIN regions r ON r.id = p.region_id
+        WHERE p.lat IS NOT NULL AND p.lng IS NOT NULL
+        ORDER BY p.views_count DESC
+      `)
+      .all()
+      .map((r) => ({ ...r }));
+    return res.json({ places: rows });
+  });
+
   // Paginated, filterable, searchable destinations
   router.get('/places', optionalAuth, (req, res) => {
     const q = cleanString(req.query.q, 100);

@@ -204,6 +204,7 @@ function PlaceDetailPage({ notify }) {
           <img
             src={place.img || FALLBACK_IMG}
             alt={`${place.city}, ${place.regionName}`}
+            referrerPolicy="no-referrer"
             onError={(e) => {
               e.currentTarget.onerror = null;
               e.currentTarget.src = FALLBACK_IMG;

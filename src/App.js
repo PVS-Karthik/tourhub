@@ -8,6 +8,7 @@ import PlannerPage from './pages/PlannerPage';
 import SavedPage from './pages/SavedPage';
 import AdminPage from './pages/AdminPage';
 import AuthPage from './pages/AuthPage';
+import SharedTripPage from './pages/SharedTripPage';
 import './styles/app.css';
 
 function App() {
@@ -21,7 +22,7 @@ function App() {
 
   return (
     <AuthProvider>
-      <Router>
+      <Router future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
         <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column' }}>
           <Navbar />
           <div style={{ flex: 1 }}>
@@ -30,6 +31,7 @@ function App() {
               <Route path="/dashboard" element={<Navigate to="/" replace />} />
               <Route path="/places/:slug" element={<PlaceDetailPage notify={notify} />} />
               <Route path="/planner" element={<PlannerPage notify={notify} />} />
+              <Route path="/trips/shared/:token" element={<SharedTripPage />} />
               <Route path="/saved" element={<SavedPage notify={notify} />} />
               <Route path="/admin" element={<AdminPage notify={notify} />} />
               <Route path="/login" element={<AuthPage notify={notify} />} />

@@ -10,6 +10,7 @@ function DestinationCard({ place, onToggleBookmark, onAddToTrip }) {
           src={place.img || FALLBACK_IMG}
           alt={`${place.city}, ${place.regionName}`}
           loading="lazy"
+          referrerPolicy="no-referrer"
           onError={(e) => {
             e.currentTarget.onerror = null;
             e.currentTarget.src = FALLBACK_IMG;

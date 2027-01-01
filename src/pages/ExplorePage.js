@@ -3,6 +3,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { apiRequest, captureUtmParams, formatINR } from '../lib/api';
 import { useAuth } from '../context/AuthContext';
 import DestinationCard from '../components/DestinationCard';
+import IndiaMapView from '../components/IndiaMapView';
 
 const ZONES = ['All Zones', 'North', 'South', 'East', 'West', 'Central', 'Northeast', 'Islands'];
 
@@ -27,6 +28,8 @@ function ExplorePage({ notify }) {
   const [sort, setSort] = useState(searchParams.get('sort') || 'popular');
   const [page, setPage] = useState(Number(searchParams.get('page')) || 1);
   const [regionFilter, setRegionFilter] = useState('');
+  const [viewMode, setViewMode] = useState('grid');
+  const [mapPlaces, setMapPlaces] = useState([]);
 
   useEffect(() => {
     document.title = 'TourHub — Explore India Travel Guide & Smart Trip Planner';
@@ -38,10 +41,11 @@ function ExplorePage({ notify }) {
   }, []);
 
   useEffect(() => {
-    Promise.all([apiRequest('/api/facets'), apiRequest('/api/regions')])
-      .then(([fRes, rRes]) => {
+    Promise.all([apiRequest('/api/facets'), apiRequest('/api/regions'), apiRequest('/api/map/places')])
+      .then(([fRes, rRes, mRes]) => {
         setFacets(fRes);
         setRegions(rRes.regions || []);
+        setMapPlaces(mRes.places || []);
       })
       .catch(() => {});
   }, []);
@@ -378,12 +382,41 @@ function ExplorePage({ notify }) {
                   <option value="budget_desc">Highest Budget</option>
                   <option value="name">Name (A–Z)</option>
                 </select>
+
+                <div style={{ display: 'inline-flex', border: '1px solid var(--line)', borderRadius: 9, overflow: 'hidden' }}>
+                  <button
+                    type="button"
+                    className={`btn btn-sm${viewMode === 'grid' ? ' btn-primary' : ' btn-outline'}`}
+                    style={{ borderRadius: 0, border: 'none' }}
+                    onClick={() => setViewMode('grid')}
+                  >
+                    Cards
+                  </button>
+                  <button
+                    type="button"
+                    className={`btn btn-sm${viewMode === 'map' ? ' btn-primary' : ' btn-outline'}`}
+                    style={{ borderRadius: 0, border: 'none' }}
+                    onClick={() => setViewMode('map')}
+                  >
+                    India Map
+                  </button>
+                </div>
               </div>
             </div>
 
             {error && <div className="alert alert-error">{error}</div>}
 
-            {loading ? (
+            {viewMode === 'map' ? (
+              <IndiaMapView
+                places={mapPlaces.filter((mp) => {
+                  if (category !== 'All' && mp.category !== category) return false;
+                  if (zone !== 'All Zones' && mp.regionZone !== zone) return false;
+                  if (maxBudget && mp.avgDailyCostInr > Number(maxBudget)) return false;
+                  if (query && !`${mp.city} ${mp.regionName} ${mp.category}`.toLowerCase().includes(query.toLowerCase())) return false;
+                  return true;
+                })}
+              />
+            ) : loading ? (
               <div className="empty-state">Loading destinations across India...</div>
             ) : places.length === 0 ? (
               <div className="empty-state">

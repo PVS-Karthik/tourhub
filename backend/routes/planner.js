@@ -1,3 +1,4 @@
+const crypto = require('node:crypto');
 const express = require('express');
 const { requireAuth } = require('../middleware/auth');
 const { cleanString, csvEscape } = require('../middleware/security');
@@ -51,6 +52,7 @@ function loadItineraryWithItems(db, itineraryRow) {
     budgetTier: itineraryRow.budget_tier,
     startDate: itineraryRow.start_date,
     notes: itineraryRow.notes,
+    shareToken: itineraryRow.share_token || null,
     createdAt: itineraryRow.created_at,
     updatedAt: itineraryRow.updated_at,
     items,
@@ -321,6 +323,136 @@ function createPlannerRouter(db) {
     res.setHeader('Content-Type', 'text/csv; charset=utf-8');
     res.setHeader('Content-Disposition', `attachment; filename="tourhub-trip-${trip.id}.csv"`);
     return res.send(lines.join('\n'));
+  });
+
+  // Enable / return shareable read-only link token
+  router.post('/itineraries/:id/share', requireAuth, (req, res) => {
+    const id = parseInt(req.params.id, 10);
+    const row = db.prepare('SELECT * FROM itineraries WHERE id = ? AND user_id = ?').get(id, req.user.id);
+    if (!row) return res.status(404).json({ error: 'Trip not found.' });
+
+    const token = row.share_token || crypto.randomBytes(10).toString('hex');
+    if (!row.share_token) {
+      db.prepare("UPDATE itineraries SET share_token = ?, updated_at = datetime('now') WHERE id = ?").run(token, id);
+      logAudit(db, {
+        actor: req.user,
+        action: 'ITINERARY_SHARE',
+        entityType: 'itinerary',
+        entityId: id,
+        details: { shareToken: token },
+      });
+    }
+    return res.json({ shareToken: token, sharePath: `/trips/shared/${token}` });
+  });
+
+  // Public read-only view of shared itinerary
+  router.get('/trips/shared/:token', (req, res) => {
+    const token = cleanString(req.params.token, 64);
+    const row = db.prepare('SELECT * FROM itineraries WHERE share_token = ?').get(token);
+    if (!row) return res.status(404).json({ error: 'Shared trip not found or link expired.' });
+    const owner = db.prepare('SELECT name FROM users WHERE id = ?').get(row.user_id);
+    return res.json({
+      trip: {
+        ...loadItineraryWithItems(db, row),
+        ownerName: owner?.name || 'TourHub Traveler',
+      },
+    });
+  });
+
+  // Smart 1-Click Trip Generator (zone + category vibe + days + max budget)
+  router.post('/itineraries/generate', requireAuth, (req, res) => {
+    const totalDays = Math.min(14, Math.max(2, parseInt(req.body?.days, 10) || 6));
+    const travelers = Math.min(20, Math.max(1, parseInt(req.body?.travelers, 10) || 2));
+    const budgetTier = ['budget', 'standard', 'comfort'].includes(req.body?.budgetTier)
+      ? req.body.budgetTier
+      : 'standard';
+    const zone = cleanString(req.body?.zone, 30);
+    const category = cleanString(req.body?.category, 40);
+    const maxDailyBudget = Number(req.body?.maxDailyBudget);
+
+    const conditions = [];
+    const params = [];
+    if (zone && zone !== 'All Zones') {
+      conditions.push('r.region_zone = ?');
+      params.push(zone);
+    }
+    if (category && category !== 'All') {
+      conditions.push('p.category = ?');
+      params.push(category);
+    }
+    if (Number.isFinite(maxDailyBudget) && maxDailyBudget > 0) {
+      conditions.push('p.avg_daily_cost_inr <= ?');
+      params.push(maxDailyBudget);
+    }
+
+    const buildQuery = (whereClause) => `
+      SELECT p.id, p.city, p.recommended_days, p.avg_daily_cost_inr, p.rating, r.region_zone, p.category
+      FROM places p
+      JOIN regions r ON r.id = p.region_id
+      ${whereClause}
+      ORDER BY p.rating DESC, p.views_count DESC
+      LIMIT 12
+    `;
+
+    let candidates = db
+      .prepare(buildQuery(conditions.length ? `WHERE ${conditions.join(' AND ')}` : ''))
+      .all(...params);
+
+    if (candidates.length === 0) {
+      candidates = db.prepare(buildQuery('')).all();
+    }
+
+    const picked = [];
+    let daysUsed = 0;
+    for (const c of candidates) {
+      if (daysUsed >= totalDays) break;
+      const alloc = Math.min(
+        Math.max(1, Math.min(3, c.recommended_days || 2)),
+        totalDays - daysUsed
+      );
+      picked.push({ ...c, alloc });
+      daysUsed += alloc;
+    }
+
+    const labelParts = [];
+    if (zone && zone !== 'All Zones') labelParts.push(zone);
+    if (category && category !== 'All') labelParts.push(category);
+    const title = `${labelParts.length ? labelParts.join(' ') : 'India'} ${totalDays}-Day Smart Plan`;
+
+    const tripResult = db
+      .prepare(`
+        INSERT INTO itineraries (user_id, title, travelers, budget_tier, notes)
+        VALUES (?, ?, ?, ?, ?)
+      `)
+      .run(
+        req.user.id,
+        title,
+        travelers,
+        budgetTier,
+        `Auto-generated for ${travelers} traveler(s), ${budgetTier} tier, ${totalDays} days.`
+      );
+    const itineraryId = Number(tripResult.lastInsertRowid);
+
+    const insertItem = db.prepare(`
+      INSERT INTO itinerary_items (itinerary_id, place_id, day_number, days_allocated, visited, note)
+      VALUES (?, ?, ?, ?, 0, ?)
+    `);
+    let dayCursor = 1;
+    for (const stop of picked) {
+      insertItem.run(itineraryId, stop.id, dayCursor, stop.alloc, `Top ${stop.category} pick (★ ${stop.rating})`);
+      dayCursor += stop.alloc;
+    }
+
+    logAudit(db, {
+      actor: req.user,
+      action: 'ITINERARY_GENERATE',
+      entityType: 'itinerary',
+      entityId: itineraryId,
+      details: { zone, category, totalDays, travelers, stops: picked.length },
+    });
+
+    const created = db.prepare('SELECT * FROM itineraries WHERE id = ?').get(itineraryId);
+    return res.status(201).json({ itinerary: loadItineraryWithItems(db, created) });
   });
 
   return router;

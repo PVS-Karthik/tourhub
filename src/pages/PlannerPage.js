@@ -12,8 +12,19 @@ function PlannerPage({ notify }) {
   const [newTravelers, setNewTravelers] = useState(2);
   const [newTier, setNewTier] = useState('standard');
 
+  // Smart 1-Click Generator state
+  const [genZone, setGenZone] = useState('All Zones');
+  const [genCategory, setGenCategory] = useState('All');
+  const [genDays, setGenDays] = useState(6);
+  const [genBudget, setGenBudget] = useState('');
+  const [generating, setGenerating] = useState(false);
+
+  // Inline note editing
+  const [editingNoteId, setEditingNoteId] = useState(null);
+  const [noteDraft, setNoteDraft] = useState('');
+
   useEffect(() => {
-    document.title = 'Trip Planner & Budget Estimator | TourHub';
+    document.title = 'Trip Planner & Smart Generator | TourHub';
   }, []);
 
   const loadTrips = useCallback(async () => {
@@ -63,6 +74,48 @@ function PlannerPage({ notify }) {
     }
   };
 
+  const handleGenerateTrip = async (e) => {
+    e.preventDefault();
+    setGenerating(true);
+    try {
+      const res = await apiRequest('/api/itineraries/generate', {
+        method: 'POST',
+        body: {
+          zone: genZone,
+          category: genCategory,
+          days: Number(genDays),
+          travelers: Number(newTravelers),
+          budgetTier: newTier,
+          maxDailyBudget: genBudget ? Number(genBudget) : undefined,
+        },
+      });
+      setTrips((prev) => [res.itinerary, ...prev]);
+      setActiveId(res.itinerary.id);
+      notify(`Generated "${res.itinerary.title}"!`);
+    } catch (err) {
+      notify(err.message);
+    } finally {
+      setGenerating(false);
+    }
+  };
+
+  const handleShareTrip = async () => {
+    if (!activeTrip) return;
+    try {
+      const res = await apiRequest(`/api/itineraries/${activeTrip.id}/share`, { method: 'POST' });
+      const url = `${window.location.origin}${res.sharePath}`;
+      replaceTrip({ ...activeTrip, shareToken: res.shareToken });
+      try {
+        await navigator.clipboard.writeText(url);
+        notify('Read-only share link copied!');
+      } catch {
+        notify(`Share URL: ${url}`);
+      }
+    } catch (err) {
+      notify(err.message);
+    }
+  };
+
   const handleUpdateTrip = async (patch) => {
     if (!activeTrip) return;
     try {
@@ -100,6 +153,12 @@ function PlannerPage({ notify }) {
     }
   };
 
+  const handleSaveNote = async (itemId) => {
+    await handleUpdateItem(itemId, { note: noteDraft });
+    setEditingNoteId(null);
+    notify('Stop note saved.');
+  };
+
   const handleRemoveItem = async (itemId) => {
     try {
       const res = await apiRequest(`/api/itineraries/${activeTrip.id}/items/${itemId}`, {
@@ -126,7 +185,7 @@ function PlannerPage({ notify }) {
       <div className="container page-section">
         <div className="empty-state">
           <h2>Smart Multi-Day Trip Planner</h2>
-          <p>Sign in (or use the one-click Demo Traveler account) to build itineraries, estimate budgets, and export CSV/PDF plans.</p>
+          <p>Sign in (or use the one-click Demo Traveler account) to auto-generate itineraries, estimate budgets, share read-only links, and export CSV/PDF plans.</p>
           <Link to="/login" className="btn btn-primary">
             Sign in to Plan Trips
           </Link>
@@ -150,9 +209,9 @@ function PlannerPage({ notify }) {
     <div className="container page-section">
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12, marginBottom: 20 }}>
         <div>
-          <h1 style={{ margin: 0 }}>Trip Planner &amp; Budget Estimator</h1>
+          <h1 style={{ margin: 0 }}>Trip Planner, Smart Generator &amp; Budget Engine</h1>
           <p style={{ margin: '4px 0 0', color: 'var(--ink-soft)' }}>
-            Synced to SQLite with live server-computed INR cost breakdowns.
+            Synced to SQLite with server-computed INR breakdowns, shareable links &amp; 1-click itinerary generation.
           </p>
         </div>
         <Link to="/" className="btn btn-outline btn-sm no-print">
@@ -160,12 +219,52 @@ function PlannerPage({ notify }) {
         </Link>
       </div>
 
+      {/* Smart 1-Click Generator */}
+      <section className="panel no-print" style={{ marginBottom: 20, background: 'linear-gradient(120deg, #eef6fc, #fff8ee)' }}>
+        <form onSubmit={handleGenerateTrip} style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'end' }}>
+          <div style={{ flex: '1 1 180px' }}>
+            <strong style={{ display: 'block', marginBottom: 4 }}>✨ Smart 1-Click Trip Generator</strong>
+            <span style={{ fontSize: '0.82rem', color: 'var(--ink-soft)' }}>Pick preferences to build a full plan instantly.</span>
+          </div>
+          <div>
+            <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 700, marginBottom: 4 }}>Zone</label>
+            <select className="select" value={genZone} onChange={(e) => setGenZone(e.target.value)}>
+              {['All Zones', 'North', 'South', 'East', 'West', 'Central', 'Northeast', 'Islands'].map((z) => <option key={z}>{z}</option>)}
+            </select>
+          </div>
+          <div>
+            <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 700, marginBottom: 4 }}>Vibe</label>
+            <select className="select" value={genCategory} onChange={(e) => setGenCategory(e.target.value)}>
+              {['All', 'Heritage', 'Beach', 'Nature', 'Hill Station', 'Spiritual', 'Adventure', 'Wildlife', 'City'].map((c) => <option key={c}>{c}</option>)}
+            </select>
+          </div>
+          <div>
+            <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 700, marginBottom: 4 }}>Days</label>
+            <select className="select" value={genDays} onChange={(e) => setGenDays(Number(e.target.value))}>
+              {[3, 4, 5, 6, 7, 8, 10, 14].map((d) => <option key={d} value={d}>{d} days</option>)}
+            </select>
+          </div>
+          <div>
+            <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: 700, marginBottom: 4 }}>Max ₹/day</label>
+            <select className="select" value={genBudget} onChange={(e) => setGenBudget(e.target.value)}>
+              <option value="">Any</option>
+              <option value="2600">₹2,600</option>
+              <option value="3500">₹3,500</option>
+              <option value="4500">₹4,500</option>
+            </select>
+          </div>
+          <button type="submit" className="btn btn-accent" disabled={generating}>
+            {generating ? 'Generating...' : 'Generate Plan'}
+          </button>
+        </form>
+      </section>
+
       <div className="two-col" style={{ gridTemplateColumns: 'minmax(260px, 320px) minmax(0, 1fr)' }}>
         <aside className="panel no-print">
           <h2 style={{ marginTop: 0, fontSize: '1.05rem' }}>Your Trips</h2>
           <form onSubmit={handleCreateTrip} style={{ marginBottom: 18, paddingBottom: 16, borderBottom: '1px solid var(--line)' }}>
             <div className="field">
-              <label htmlFor="new-trip-title">New trip name</label>
+              <label htmlFor="new-trip-title">Custom trip name</label>
               <input
                 id="new-trip-title"
                 className="input"
@@ -192,14 +291,14 @@ function PlannerPage({ notify }) {
               </select>
             </div>
             <button type="submit" className="btn btn-primary btn-sm" style={{ width: '100%' }}>
-              Create Trip
+              Create Empty Trip
             </button>
           </form>
 
           {loading ? (
             <p style={{ color: 'var(--ink-muted)' }}>Loading trips...</p>
           ) : trips.length === 0 ? (
-            <p style={{ color: 'var(--ink-muted)', fontSize: '0.88rem' }}>No trips yet. Create one above!</p>
+            <p style={{ color: 'var(--ink-muted)', fontSize: '0.88rem' }}>No trips yet. Create or generate one!</p>
           ) : (
             <div style={{ display: 'grid', gap: 8 }}>
               {trips.map((t) => (
@@ -222,7 +321,7 @@ function PlannerPage({ notify }) {
 
         <section className="panel">
           {!activeTrip ? (
-            <div className="empty-state">Select or create a trip to get started.</div>
+            <div className="empty-state">Select or generate a trip to get started.</div>
           ) : (
             <>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 12, marginBottom: 18 }}>
@@ -230,9 +329,15 @@ function PlannerPage({ notify }) {
                   <h2 style={{ margin: 0 }}>{activeTrip.title}</h2>
                   <p style={{ margin: '4px 0 0', color: 'var(--ink-muted)', fontSize: '0.88rem' }}>
                     {activeTrip.items.length} destinations · {activeTrip.budget.totalDays} days
+                    {activeTrip.shareToken && (
+                      <> · <Link to={`/trips/shared/${activeTrip.shareToken}`} style={{ color: 'var(--brand)', fontWeight: 600 }}>Open public link</Link></>
+                    )}
                   </p>
                 </div>
                 <div className="no-print" style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                  <button type="button" className="btn btn-primary btn-sm" onClick={handleShareTrip}>
+                    Share Link
+                  </button>
                   <button type="button" className="btn btn-outline btn-sm" onClick={handleExportCsv}>
                     Export CSV
                   </button>
@@ -295,7 +400,7 @@ function PlannerPage({ notify }) {
               <h3 style={{ marginBottom: 10 }}>Itinerary Stops</h3>
               {activeTrip.items.length === 0 ? (
                 <div className="empty-state">
-                  <p>No destinations added yet. Click “+ Trip” on any destination in Explore.</p>
+                  <p>No destinations added yet. Click “+ Trip” on any destination in Explore or use the Smart Generator above.</p>
                   <Link to="/" className="btn btn-primary btn-sm">Explore India</Link>
                 </div>
               ) : (
@@ -311,12 +416,12 @@ function PlannerPage({ notify }) {
                         justifyContent: 'space-between',
                         gap: 12,
                         flexWrap: 'wrap',
-                        alignItems: 'center',
+                        alignItems: 'flex-start',
                         background: item.visited ? 'var(--success-soft)' : '#fff',
                       }}
                     >
-                      <div style={{ flex: 1, minWidth: 200 }}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                      <div style={{ flex: 1, minWidth: 220 }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
                           <input
                             type="checkbox"
                             checked={item.visited}
@@ -329,16 +434,51 @@ function PlannerPage({ notify }) {
                           <span className="count-pill">{item.regionName}</span>
                         </div>
                         <div style={{ fontSize: '0.82rem', color: 'var(--ink-muted)', marginTop: 4 }}>
-                          Day {item.dayNumber} · {formatINR(item.avgDailyCostInr)}/day · Best: {item.bestSeason}
+                          Start Day {item.dayNumber} · {formatINR(item.avgDailyCostInr)}/day · Best: {item.bestSeason}
                         </div>
-                        {item.note && (
+
+                        {editingNoteId === item.id ? (
+                          <div className="no-print" style={{ display: 'flex', gap: 6, marginTop: 8 }}>
+                            <input
+                              className="input"
+                              style={{ flex: 1 }}
+                              value={noteDraft}
+                              onChange={(e) => setNoteDraft(e.target.value)}
+                              placeholder="Add hotel, train or timing note..."
+                            />
+                            <button type="button" className="btn btn-primary btn-sm" onClick={() => handleSaveNote(item.id)}>Save</button>
+                            <button type="button" className="btn btn-outline btn-sm" onClick={() => setEditingNoteId(null)}>Cancel</button>
+                          </div>
+                        ) : (
                           <div style={{ fontSize: '0.85rem', color: 'var(--ink-soft)', marginTop: 4 }}>
-                            Note: {item.note}
+                            {item.note ? `Note: ${item.note}` : 'No note yet.'}{' '}
+                            <button
+                              type="button"
+                              className="no-print"
+                              style={{ border: 'none', background: 'none', color: 'var(--brand)', fontWeight: 600, cursor: 'pointer', padding: 0, fontSize: '0.82rem' }}
+                              onClick={() => {
+                                setEditingNoteId(item.id);
+                                setNoteDraft(item.note || '');
+                              }}
+                            >
+                              Edit note
+                            </button>
                           </div>
                         )}
                       </div>
 
-                      <div className="no-print" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                      <div className="no-print" style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                        <input
+                          type="number"
+                          min={1}
+                          max={30}
+                          className="input"
+                          style={{ width: 64 }}
+                          value={item.dayNumber}
+                          onChange={(e) => handleUpdateItem(item.id, { dayNumber: Math.max(1, Number(e.target.value) || 1) })}
+                          aria-label={`Start day for ${item.city}`}
+                          title="Start Day"
+                        />
                         <select
                           className="select"
                           aria-label={`Days in ${item.city}`}

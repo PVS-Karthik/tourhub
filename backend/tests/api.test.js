@@ -230,4 +230,35 @@ describe('TourHub API v2.0', () => {
     assert.equal(st.status, 200);
     assert.equal(st.json.length, 36);
   });
+
+  it('GET /api/map/places returns 100% geocoded destinations', async () => {
+    const m = await api('/api/map/places');
+    assert.equal(m.status, 200);
+    assert.ok(m.json.places.length >= 53);
+    assert.ok(m.json.places.every((p) => typeof p.lat === 'number' && typeof p.lng === 'number'));
+  });
+
+  it('Smart Trip Generator & Shareable Read-Only Trip Link work end to end', async () => {
+    const gen = await api('/api/itineraries/generate', {
+      method: 'POST',
+      token: travelerToken,
+      body: { zone: 'South', category: 'All', days: 6, travelers: 2, budgetTier: 'standard' },
+    });
+    assert.equal(gen.status, 201);
+    assert.ok(gen.json.itinerary.items.length >= 2);
+    assert.equal(gen.json.itinerary.budget.totalDays, 6);
+
+    const share = await api(`/api/itineraries/${gen.json.itinerary.id}/share`, {
+      method: 'POST',
+      token: travelerToken,
+    });
+    assert.equal(share.status, 200);
+    assert.ok(share.json.shareToken);
+
+    // Public read-only fetch without auth token
+    const pub = await api(`/api/trips/shared/${share.json.shareToken}`);
+    assert.equal(pub.status, 200);
+    assert.equal(pub.json.trip.id, gen.json.itinerary.id);
+    assert.equal(pub.json.trip.ownerName, 'Test Traveler');
+  });
 });

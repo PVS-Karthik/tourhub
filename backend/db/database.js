@@ -107,6 +107,7 @@ function createDatabase(dbPath) {
       budget_tier TEXT NOT NULL DEFAULT 'standard' CHECK (budget_tier IN ('budget', 'standard', 'comfort')),
       start_date TEXT,
       notes TEXT NOT NULL DEFAULT '',
+      share_token TEXT UNIQUE,
       created_at TEXT NOT NULL DEFAULT (datetime('now')),
       updated_at TEXT NOT NULL DEFAULT (datetime('now')),
       FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
@@ -163,12 +164,23 @@ function createDatabase(dbPath) {
     CREATE INDEX IF NOT EXISTS idx_audit_date ON audit_logs(created_at);
   `);
 
+  // Safe migration for existing SQLite files created before v2.1
+  try {
+    const cols = db.prepare('PRAGMA table_info(itineraries)').all();
+    if (!cols.some((c) => c.name === 'share_token')) {
+      db.exec('ALTER TABLE itineraries ADD COLUMN share_token TEXT');
+    }
+    db.exec('CREATE UNIQUE INDEX IF NOT EXISTS idx_itineraries_share_token ON itineraries(share_token)');
+  } catch {
+    // ignore if table freshly created with column
+  }
+
   seedIfEmpty(db);
   return db;
 }
 
 function loadOriginalStatesData() {
-  const seedJsonPath = path.join(__dirname, '..', '_orig_seed.json');
+  const seedJsonPath = path.join(__dirname, 'seedData.json');
   if (fs.existsSync(seedJsonPath)) {
     return JSON.parse(fs.readFileSync(seedJsonPath, 'utf8'));
   }

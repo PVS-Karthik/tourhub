@@ -1,6 +1,6 @@
-# TourHub v2.0 — India Travel Discovery, Smart Trip Planner & Tourism Analytics Platform
+# TourHub v2.1 — India Travel Discovery, Smart Trip Planner & Tourism Analytics Platform
 
-> A production-style **full-stack travel & analytics platform** covering **all 28 Indian States and 8 Union Territories (36 regions, 50+ destinations, 60+ curated attractions)** — engineered with zero-setup built-in SQLite (`node:sqlite`), secure JWT/RBAC authentication, server-side search & budgeting, technical SEO, CSV exports, immutable audit logging, and an executive analytics & CMS console.
+> A production-style **full-stack travel & analytics platform** covering **all 28 Indian States and 8 Union Territories (36 regions, 53 geocoded destinations, 62 curated attractions)** — engineered with zero-setup built-in SQLite (`node:sqlite`), secure JWT/RBAC authentication, interactive India geo-map, 1-click Smart Trip Generator, shareable read-only itineraries, technical SEO, CSV/PDF exports, immutable audit logging, and an executive analytics & full-CRUD CMS console.
 
 ---
 
@@ -11,7 +11,7 @@
 | **Software Engineering / Full-Stack** | React 19 SPA with shareable slug routing (`/places/:slug`), Express REST API, flat JOIN queries (eliminated legacy N+1), pagination, server-side validation, multi-stage `Dockerfile`, GitHub Actions CI, automated backend & frontend tests. |
 | **Security & Governance (Big 4 / FinTech / MNC)** | Per-user salted `scrypt` password hashing + `timingSafeEqual`, signed HS256 JWT auth, role-based access control (`traveler` vs `admin`), security headers, rate limiting, CSV formula-injection neutralization, immutable `audit_logs` table. |
 | **Data & Business Analytics (Big 4 / Consulting)** | Normalized 9-table relational schema, SQL aggregations (`COUNT`, `AVG`, `GROUP BY`), KPI dashboard (views, searches, zero-result rate, funnel metrics), category & zone performance, one-click **CSV export** for Excel / Power BI. |
-| **Product Management & UX** | Public discovery home (no login wall), instant filter chips, multi-day Trip Planner with **server-computed INR budget breakdowns** (`stay`, `food`, `transport`, `attractions`, `10% buffer`), wishlist side-by-side comparison matrix, printable/PDF view. |
+| **Product Management & UX** | Public discovery home (no login wall), **Interactive India Map** (`53/53` geocoded pins), **1-Click Smart Trip Generator**, **Shareable read-only trip links** (`/trips/shared/:token`), multi-day Trip Planner with inline stop notes/day editing & **server-computed INR budget breakdowns**, wishlist comparison matrix, printable/PDF view. |
 | **Digital Marketing & Technical SEO** | Dynamic `<title>` & meta description per destination, Open Graph / Twitter Cards, JSON-LD `WebSite` schema, live database-driven **`/sitemap.xml`** & **`/robots.txt`**, **UTM campaign attribution** (`utm_source` / `utm_medium` / `utm_campaign`), and **zero-result search content-gap reports**. |
 
 ---
@@ -119,7 +119,11 @@ CI=true npm test -- --watchAll=false
 | `POST /api/places/:id/reviews` / `DELETE /api/reviews/:id` | Traveler/Admin | Reviews with automatic rating recalculation |
 | `GET /api/admin/analytics` | **Admin** | KPIs, funnel, category/zone charts, UTM attribution, content gaps |
 | `GET /api/admin/analytics/export.csv` | **Admin** | Downloadable CSV report for Excel / Power BI |
-| `POST/PUT/DELETE /api/admin/places` | **Admin** | Destination CMS CRUD (auto-updates `/sitemap.xml`) |
+| `GET /api/map/places` | Public | All 53 geocoded destinations (`lat`/`lng`) for interactive India map |
+| `POST /api/itineraries/generate` | Traveler | Smart 1-click multi-day itinerary generator by zone/vibe/days/budget |
+| `POST /api/itineraries/:id/share` | Traveler | Generates public read-only share token |
+| `GET /api/trips/shared/:token` | Public | Read-only shared itinerary view (zero login required) |
+| `POST/PUT/DELETE /api/admin/places` | **Admin** | Destination CMS full CRUD (Create, Edit, Delete; auto-updates `/sitemap.xml`) |
 | `GET /api/admin/audit-logs` | **Admin** | Immutable security & governance log |
 | `GET /sitemap.xml` / `/robots.txt` | Public | Dynamic database-driven SEO files |
 
@@ -153,4 +157,4 @@ tourhub/
 ---
 
 ## Optional MySQL Migration
-See [MYSQL_SETUP.md](MYSQL_SETUP.md) for the legacy MySQL schema and migration instructions.
+Legacy MySQL scripts (`db.js`, `init-db.js`, `seed.js`, `schema.sql`, `states.js`) are archived cleanly under `backend/legacy-mysql/`. See [MYSQL_SETUP.md](MYSQL_SETUP.md) for migration instructions.
