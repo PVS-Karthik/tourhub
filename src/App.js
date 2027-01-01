@@ -22,7 +22,7 @@ function App() {
 
   return (
     <AuthProvider>
-      <Router future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+      <Router basename={process.env.PUBLIC_URL || ''} future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
         <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column' }}>
           <Navbar />
           <div style={{ flex: 1 }}>
