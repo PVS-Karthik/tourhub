@@ -1,5 +1,8 @@
 # TourHub v2.1 — India Travel Discovery, Smart Trip Planner & Tourism Analytics Platform
 
+[![TourHub CI](https://github.com/PVS-Karthik/tourhub/actions/workflows/ci.yml/badge.svg)](https://github.com/PVS-Karthik/tourhub/actions/workflows/ci.yml)
+**Live Demos:** [Vercel (Full-Stack)](https://tourhub-eta.vercel.app) · [GitHub Pages (Frontend)](https://pvs-karthik.github.io/tourhub/)
+
 > A production-style **full-stack travel & analytics platform** covering **all 28 Indian States and 8 Union Territories (36 regions, 53 geocoded destinations, 62 curated attractions)** — engineered with zero-setup built-in SQLite (`node:sqlite`), secure JWT/RBAC authentication, interactive India geo-map, 1-click Smart Trip Generator, shareable read-only itineraries, technical SEO, CSV/PDF exports, immutable audit logging, and an executive analytics & full-CRUD CMS console.
 
 ---

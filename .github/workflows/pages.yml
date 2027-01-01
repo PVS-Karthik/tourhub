@@ -30,7 +30,7 @@ jobs:
       - name: Build for GitHub Pages
         env:
           PUBLIC_URL: /tourhub
-          REACT_APP_API_URL: ${{ vars.REACT_APP_API_URL || 'https://tourhub-india.vercel.app' }}
+          REACT_APP_API_URL: ${{ vars.REACT_APP_API_URL || 'https://tourhub-eta.vercel.app' }}
         run: npm run build
 
       - name: Upload Pages artifact
