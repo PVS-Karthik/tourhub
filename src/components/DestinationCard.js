@@ -2,7 +2,7 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import { FALLBACK_IMG } from '../lib/api';
 
-function DestinationCard({ place, onToggleBookmark }) {
+function DestinationCard({ place, liveWeather, onToggleBookmark }) {
   return (
     <article className="dest-card">
       <Link to={`/places/${place.slug}`} className="dest-img-wrap" aria-label={`Read guide for ${place.city}`}>
@@ -17,6 +17,15 @@ function DestinationCard({ place, onToggleBookmark }) {
           }}
         />
         <span className="badge-cat">{place.category}</span>
+        {liveWeather && (
+          <span
+            className={`weather-fab${liveWeather.severity && liveWeather.severity !== 'Normal' ? ' weather-alert' : ''}`}
+            title={`Live weather: ${liveWeather.condition}, Wind ${liveWeather.windKmh} km/h`}
+          >
+            {liveWeather.icon} {liveWeather.tempC}°C
+            {liveWeather.advisory ? ' ⚠️' : ''}
+          </span>
+        )}
         {onToggleBookmark && (
           <button
             type="button"

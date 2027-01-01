@@ -298,4 +298,25 @@ describe('TourHub API v2.0', () => {
       assert.equal(w.json.forecast.length, 5);
     }
   });
+
+  it('TourHub v4.0: /api/weather-all, /api/alerts/india & Days/Nights AI rationale work', async () => {
+    const wxAll = await api('/api/weather-all');
+    assert.equal(wxAll.status, 200);
+    assert.equal(typeof wxAll.json.available, 'boolean');
+    assert.ok(wxAll.json.bySlug && typeof wxAll.json.bySlug === 'object');
+
+    const alerts = await api('/api/alerts/india');
+    assert.equal(alerts.status, 200);
+    assert.ok(['all_clear', 'advisories_active'].includes(alerts.json.status));
+    assert.ok(Array.isArray(alerts.json.alerts));
+    assert.ok(alerts.json.officialLinks.length >= 2);
+
+    const dn = await api('/api/state-itinerary?region=rajasthan&days=5&nights=4&month=2&style=Heritage%20%26%20Culture');
+    assert.equal(dn.status, 200);
+    assert.equal(dn.json.days, 5);
+    assert.equal(dn.json.nights, 4);
+    assert.ok(dn.json.aiAdvisorNote.includes('5 Days / 4 Nights'));
+    assert.ok(dn.json.dayPlans[0].overnight.includes('Overnight'));
+    assert.ok(dn.json.dayPlans[4].overnight.includes('Departure'));
+  });
 });

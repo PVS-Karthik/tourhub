@@ -1012,3 +1012,114 @@ table.data-table {
 .weather-card {
   background: linear-gradient(160deg, #f5faff 0%, #ffffff 75%);
 }
+
+/* TourHub v4.0 — Safety Advisories, Batch Weather Badge & Home Seasonal Spotlight */
+.safety-strip {
+  border-radius: 14px;
+  padding: 12px 16px;
+  margin-bottom: 18px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  font-size: 0.86rem;
+}
+
+.safety-ok {
+  background: #eaf7f2;
+  border: 1px solid #a8dfc8;
+  color: #0d543e;
+}
+
+.safety-warn {
+  background: #fff3f1;
+  border: 1px solid #f5b9b0;
+  color: #8f2217;
+}
+
+.safety-item {
+  background: #ffffff;
+  border: 1px solid #f5d1cc;
+  border-radius: 10px;
+  padding: 10px 12px;
+  color: var(--ink);
+}
+
+.sev-pill {
+  display: inline-block;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 0.7rem;
+  font-weight: 800;
+  text-transform: uppercase;
+}
+
+.sev-critical {
+  background: #b42318;
+  color: #fff;
+}
+
+.sev-high {
+  background: #d97706;
+  color: #fff;
+}
+
+.sev-moderate {
+  background: #fef3c7;
+  color: #92400e;
+}
+
+.weather-fab {
+  position: absolute;
+  bottom: 10px;
+  left: 10px;
+  background: rgba(255, 255, 255, 0.94);
+  color: var(--ink);
+  font-size: 0.78rem;
+  font-weight: 700;
+  padding: 4px 9px;
+  border-radius: 999px;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.16);
+  backdrop-filter: blur(4px);
+}
+
+.weather-fab.weather-alert {
+  background: #fef2f2;
+  color: #b42318;
+  border: 1px solid #f5b9b0;
+}
+
+.season-spotlight-chip {
+  flex: 0 0 auto;
+  min-width: 170px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 13px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: #fff;
+  transition: transform 0.15s ease, border-color 0.15s ease;
+}
+
+.season-spotlight-chip:hover {
+  transform: translateY(-2px);
+  border-color: var(--brand);
+}
+
+.season-spotlight-chip strong {
+  font-size: 0.92rem;
+  color: var(--ink);
+}
+
+.season-spotlight-chip span {
+  font-size: 0.76rem;
+  color: var(--ink-muted);
+}
+
+.season-spotlight-chip small {
+  font-size: 0.72rem;
+  color: #9a5204;
+  font-weight: 700;
+}

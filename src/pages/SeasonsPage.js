@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { apiRequest, FALLBACK_IMG } from '../lib/api';
+import SafetyAlertBanner from '../components/SafetyAlertBanner';
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const SEASON_SHORTCUTS = [
@@ -87,6 +88,8 @@ function SeasonsPage() {
         <div className="empty-state">Loading seasonal recommendations...</div>
       ) : (
         <>
+          <SafetyAlertBanner />
+
           <div className="thought-box" style={{ marginBottom: 24 }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
               <h2 style={{ margin: 0 }}>{data.monthName} — {data.season.name} in India</h2>
@@ -158,6 +161,33 @@ function SeasonsPage() {
               ))}
             </div>
           </section>
+
+          {data.featuredItinerary && (
+            <section className="panel" style={{ marginBottom: 28, borderLeft: '5px solid var(--accent)' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10, alignItems: 'center', marginBottom: 12 }}>
+                <div>
+                  <h2 style={{ margin: 0 }}>Recommended {data.monthName} Itinerary: {data.featuredItinerary.region.name} ({data.featuredItinerary.days}D / {data.featuredItinerary.nights}N)</h2>
+                  <p style={{ margin: '4px 0 0', fontSize: '0.88rem', color: 'var(--ink-soft)' }}>{data.featuredItinerary.aiAdvisorNote}</p>
+                </div>
+                <Link
+                  to={`/itineraries?region=${data.featuredItinerary.region.slug}&days=4&nights=3&month=${month}&style=${encodeURIComponent(style)}`}
+                  className="btn btn-accent btn-sm"
+                >
+                  Customize Days &amp; Nights →
+                </Link>
+              </div>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 12 }}>
+                {data.featuredItinerary.dayPlans.map((dp) => (
+                  <div key={dp.day} style={{ padding: 12, borderRadius: 12, border: '1px solid var(--line)', background: 'var(--surface-alt)', fontSize: '0.84rem' }}>
+                    <div style={{ fontWeight: 800, color: 'var(--brand)', marginBottom: 4 }}>Day {dp.day} · {dp.city}</div>
+                    <div><strong>AM:</strong> {dp.morning}</div>
+                    <div style={{ marginTop: 4 }}><strong>PM:</strong> {dp.afternoon}</div>
+                    <div style={{ marginTop: 4 }}><strong>🌙:</strong> {dp.overnight}</div>
+                  </div>
+                ))}
+              </div>
+            </section>
+          )}
 
           {data.avoidPlaces.length > 0 && (
             <section className="panel" style={{ background: '#fff8f6', borderColor: '#f3d2ca' }}>

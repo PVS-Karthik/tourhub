@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { apiRequest, FALLBACK_IMG } from '../lib/api';
+import SafetyAlertBanner from '../components/SafetyAlertBanner';
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const STYLES = [
@@ -22,6 +23,7 @@ function StateItinerariesPage({ notify }) {
   const [regions, setRegions] = useState([]);
   const [regionSlug, setRegionSlug] = useState(searchParams.get('region') || 'rajasthan');
   const [days, setDays] = useState(Number(searchParams.get('days')) || 4);
+  const [nights, setNights] = useState(Number(searchParams.get('nights')) || Math.max(0, (Number(searchParams.get('days')) || 4) - 1));
   const [month, setMonth] = useState(Number(searchParams.get('month')) || new Date().getMonth() + 1);
   const [style, setStyle] = useState(searchParams.get('style') || 'All');
   const [plan, setPlan] = useState(null);
@@ -36,12 +38,12 @@ function StateItinerariesPage({ notify }) {
 
   useEffect(() => {
     setLoading(true);
-    setSearchParams({ region: regionSlug, days: String(days), month: String(month), style }, { replace: true });
-    apiRequest(`/api/state-itinerary?region=${encodeURIComponent(regionSlug)}&days=${days}&month=${month}&style=${encodeURIComponent(style)}`)
+    setSearchParams({ region: regionSlug, days: String(days), nights: String(nights), month: String(month), style }, { replace: true });
+    apiRequest(`/api/state-itinerary?region=${encodeURIComponent(regionSlug)}&days=${days}&nights=${nights}&month=${month}&style=${encodeURIComponent(style)}`)
       .then((res) => setPlan(res))
       .catch(() => setPlan(null))
       .finally(() => setLoading(false));
-  }, [regionSlug, days, month, style, setSearchParams]);
+  }, [regionSlug, days, nights, month, style, setSearchParams]);
 
   const states = regions.filter((r) => r.type === 'State');
   const uts = regions.filter((r) => r.type === 'Union Territory');
@@ -92,9 +94,27 @@ function StateItinerariesPage({ notify }) {
           </div>
 
           <div className="field" style={{ marginBottom: 0 }}>
-            <label htmlFor="it-days">Trip Duration</label>
-            <select id="it-days" className="select" value={days} onChange={(e) => setDays(Number(e.target.value))}>
-              {[1, 2, 3, 4, 5, 6, 7].map((d) => <option key={d} value={d}>{d} Day{d > 1 ? 's' : ''}</option>)}
+            <label htmlFor="it-days">Days</label>
+            <select
+              id="it-days"
+              className="select"
+              value={days}
+              onChange={(e) => {
+                const d = Number(e.target.value);
+                setDays(d);
+                setNights(Math.max(0, d - 1));
+              }}
+            >
+              {[1, 2, 3, 4, 5, 6, 7, 8, 10].map((d) => <option key={d} value={d}>{d} Day{d > 1 ? 's' : ''}</option>)}
+            </select>
+          </div>
+
+          <div className="field" style={{ marginBottom: 0 }}>
+            <label htmlFor="it-nights">Nights</label>
+            <select id="it-nights" className="select" value={nights} onChange={(e) => setNights(Number(e.target.value))}>
+              {Array.from({ length: days + 1 }, (_, i) => i).map((n) => (
+                <option key={n} value={n}>{n} Night{n === 1 ? '' : 's'}</option>
+              ))}
             </select>
           </div>
 
@@ -119,13 +139,18 @@ function StateItinerariesPage({ notify }) {
       ) : (
         <div className="detail-grid">
           <div style={{ display: 'grid', gap: 18 }}>
+            <SafetyAlertBanner filterRegion={plan.region.name} />
+
             <div className="thought-box">
               <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
-                <h2 style={{ margin: 0 }}>{plan.region.name} · {plan.days}-Day {plan.style === 'All' ? 'Classic' : plan.style} Guide</h2>
+                <h2 style={{ margin: 0 }}>{plan.region.name} · {plan.days}D / {plan.nights}N {plan.style === 'All' ? 'Classic' : plan.style} Guide</h2>
                 <span className="season-pill">{plan.region.zone} India · Best {plan.region.bestSeason}</span>
               </div>
               <p style={{ margin: '8px 0 6px', fontWeight: 600 }}>{plan.verdict}</p>
-              <p style={{ margin: 0, fontSize: '0.9rem', color: 'var(--ink-soft)' }}>
+              <p style={{ margin: '0 0 6px', fontSize: '0.9rem', color: 'var(--brand-dark)' }}>
+                <strong>🤖 {plan.aiAdvisorNote}</strong>
+              </p>
+              <p style={{ margin: 0, fontSize: '0.88rem', color: 'var(--ink-soft)' }}>
                 <strong>Pacing Thought:</strong> {plan.paceNote}
               </p>
             </div>
@@ -150,6 +175,7 @@ function StateItinerariesPage({ notify }) {
                   <div><strong>☀️ Afternoon:</strong> {d.afternoon}</div>
                   <div><strong>🌇 Evening:</strong> {d.evening}</div>
                   <div><strong>🍽️ Try Today:</strong> {d.foodPick}</div>
+                  {d.overnight && <div><strong>🌙 Overnight:</strong> {d.overnight}</div>}
                 </div>
 
                 <p style={{ margin: '12px 0 0', padding: '10px 12px', borderRadius: 10, background: 'var(--surface-alt)', fontSize: '0.84rem', color: 'var(--ink-soft)' }}>

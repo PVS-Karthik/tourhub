@@ -4,6 +4,7 @@ import { apiRequest, captureUtmParams } from '../lib/api';
 import { useAuth } from '../context/AuthContext';
 import DestinationCard from '../components/DestinationCard';
 import IndiaMapView from '../components/IndiaMapView';
+import SafetyAlertBanner from '../components/SafetyAlertBanner';
 
 const ZONES = ['All Zones', 'North', 'South', 'East', 'West', 'Central', 'Northeast', 'Islands'];
 
@@ -30,6 +31,8 @@ function ExplorePage({ notify }) {
   const [regionFilter, setRegionFilter] = useState('');
   const [viewMode, setViewMode] = useState('grid');
   const [mapPlaces, setMapPlaces] = useState([]);
+  const [weatherBySlug, setWeatherBySlug] = useState({});
+  const [seasonalNow, setSeasonalNow] = useState(null);
 
   useEffect(() => {
     document.title = 'TourHub — Explore India Travel Guide & Smart Trip Planner';
@@ -48,6 +51,20 @@ function ExplorePage({ notify }) {
         setMapPlaces(mRes.places || []);
       })
       .catch(() => {});
+
+    const curMonth = new Date().getMonth() + 1;
+    apiRequest(`/api/seasons/recommend?month=${curMonth}`)
+      .then((res) => setSeasonalNow(res))
+      .catch(() => {});
+
+    const fetchWeather = () => {
+      apiRequest('/api/weather-all')
+        .then((res) => { if (res.available) setWeatherBySlug(res.bySlug || {}); })
+        .catch(() => {});
+    };
+    fetchWeather();
+    const timer = window.setInterval(fetchWeather, 15 * 60 * 1000);
+    return () => window.clearInterval(timer);
   }, []);
 
   const loadPlaces = useCallback(async () => {
@@ -202,6 +219,33 @@ function ExplorePage({ notify }) {
       </section>
 
       <div className="container">
+        <SafetyAlertBanner />
+
+        {seasonalNow && seasonalNow.idealPlaces?.length > 0 && (
+          <section className="panel" style={{ marginBottom: 18, background: 'linear-gradient(125deg, #f3f9fe 0%, #fffaf2 100%)' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8, alignItems: 'center', marginBottom: 10 }}>
+              <div>
+                <strong style={{ fontSize: '1.02rem' }}>🗓 Best Places to Visit This Month ({seasonalNow.monthName} — {seasonalNow.season.name})</strong>
+                <div style={{ fontSize: '0.82rem', color: 'var(--ink-soft)' }}>{seasonalNow.season.vibe}</div>
+              </div>
+              <Link to="/seasons" className="btn btn-outline btn-sm">See All 12 Months &amp; Itineraries →</Link>
+            </div>
+            <div style={{ display: 'flex', gap: 10, overflowX: 'auto', paddingBottom: 4 }}>
+              {seasonalNow.idealPlaces.slice(0, 8).map((sp) => (
+                <Link
+                  key={sp.id}
+                  to={`/places/${sp.slug}`}
+                  className="season-spotlight-chip"
+                >
+                  <strong>{sp.city}</strong>
+                  <span>{sp.regionName}{weatherBySlug[sp.slug] ? ` · ${weatherBySlug[sp.slug].icon} ${weatherBySlug[sp.slug].tempC}°C` : ''}</span>
+                  {sp.festival && <small>✨ {sp.festival}</small>}
+                </Link>
+              ))}
+            </div>
+          </section>
+        )}
+
         <div className="chip-row" role="group" aria-label="Filter by category">
           {categories.map((cat) => (
             <button
@@ -414,6 +458,7 @@ function ExplorePage({ notify }) {
                     <DestinationCard
                       key={place.id}
                       place={place}
+                      liveWeather={weatherBySlug[place.slug]}
                       onToggleBookmark={handleToggleBookmark}
                     />
                   ))}
