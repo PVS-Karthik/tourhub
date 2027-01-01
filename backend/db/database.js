@@ -11,7 +11,7 @@ function createDatabase(dbPath) {
   const resolvedPath =
     dbPath ||
     process.env.SQLITE_DB_PATH ||
-    path.join(__dirname, '..', 'data', 'tourhub.sqlite');
+    (process.env.VERCEL ? '/tmp/tourhub.sqlite' : path.join(__dirname, '..', 'data', 'tourhub.sqlite'));
 
   if (resolvedPath !== ':memory:') {
     fs.mkdirSync(path.dirname(resolvedPath), { recursive: true });

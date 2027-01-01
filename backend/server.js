@@ -114,7 +114,7 @@ function createApp(customDb) {
   return app;
 }
 
-if (require.main === module) {
+if (require.main === module && !process.env.VERCEL) {
   const PORT = process.env.PORT || 5000;
   const app = createApp();
   app.listen(PORT, () => {
@@ -122,4 +122,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { createApp };
+module.exports = process.env.VERCEL ? createApp() : { createApp };
