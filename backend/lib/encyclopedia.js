@@ -487,7 +487,8 @@ function enrichPlaceGuide(place, regionName, regionZone, existingSpots = []) {
 
   const mergedSpots = [...existingSpots];
   const existingNames = new Set(existingSpots.map((s) => s.name.toLowerCase()));
-  if (enc?.extraSpots) {
+  // Only supplement legacy places with < 7 DB spots so Atlas cities never get duplicate [Highlight] rows
+  if (mergedSpots.length < 7 && enc?.extraSpots) {
     for (const xs of enc.extraSpots) {
       if (!existingNames.has(xs.name.toLowerCase())) {
         mergedSpots.push({ id: `extra-${place.slug}-${mergedSpots.length}`, ...xs });

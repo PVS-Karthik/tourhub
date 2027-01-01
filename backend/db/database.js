@@ -4,7 +4,7 @@ const { DatabaseSync } = require('node:sqlite');
 const { hashPassword } = require('../middleware/auth');
 const { slugify } = require('../middleware/security');
 const { REGION_META, CITY_META, EXTRA_REGIONS, inferCategory } = require('./seedMetadata');
-const { loadAllAtlasRegions, photoForCategory } = require('../lib/atlas');
+const { loadAllAtlasRegions, lookupCityPhoto, isGenericReusedUrl } = require('../lib/atlas');
 
 let dbInstance = null;
 
@@ -476,17 +476,32 @@ function syncAtlasExpansion(db) {
   const atlasRegions = loadAllAtlasRegions();
   if (!atlasRegions.length) return;
 
-  // Fast skip if already expanded (>= 350 places and spot_type populated)
+  // Fast skip if already expanded & deduplicated (exact 360 cities, zero generic reused photos)
   const stats = db.prepare(`
     SELECT
       (SELECT COUNT(*) FROM places) AS pCount,
-      (SELECT COUNT(*) FROM spots WHERE spot_type = 'Face of the City') AS faceCount
+      (SELECT COUNT(*) FROM spots WHERE spot_type = 'Face of the City') AS faceCount,
+      (SELECT COUNT(*) FROM places WHERE img LIKE '%pexels-photo-3581368%') AS genericCount
   `).get();
-  if (stats && stats.pCount >= 350 && stats.faceCount >= 300) return;
+  if (stats && stats.pCount === 360 && stats.faceCount >= 350 && stats.genericCount <= 1) return;
 
   const findRegion = db.prepare('SELECT id FROM regions WHERE name = ?');
   const findPlace = db.prepare('SELECT id, img, summary, views_count FROM places WHERE region_id = ? AND LOWER(city) = LOWER(?)');
   const findSlug = db.prepare('SELECT id FROM places WHERE slug = ?');
+  // Map legacy stub names -> canonical atlas city names so zero alias duplicates remain (exact 10 per region = 360!)
+  const LEGACY_ALIASES = {
+    'Andaman & Nicobar::Sri Vijaya Puram / Port Blair': 'Port Blair',
+    'Arunachal Pradesh::Ziro': 'Ziro Valley',
+    'Dadra & Nagar Haveli and Daman & Diu::Diu Town': 'Diu',
+    'Delhi::New Delhi / India Gate': 'New Delhi',
+    'Goa::Baga': 'Baga Beach',
+    'Karnataka::Bengaluru': 'Bangalore',
+    'Kerala::Alappuzha': 'Alleppey',
+  };
+  const DROP_STUB_DUPLICATES = [
+    ['Chandigarh', 'Chandigarh'],
+    ['Puducherry', 'Puducherry'],
+  ];
   const insertPlace = db.prepare(`
     INSERT INTO places (
       region_id, city, slug, category, img, summary, avg_daily_cost_inr,
@@ -500,6 +515,7 @@ function syncAtlasExpansion(db) {
         category = ?,
         best_season = ?,
         recommended_days = ?,
+        img = ?,
         lat = COALESCE(lat, ?),
         lng = COALESCE(lng, ?)
     WHERE id = ?
@@ -519,7 +535,8 @@ function syncAtlasExpansion(db) {
       const regionId = rRow.id;
 
       for (const c of reg.cities || []) {
-        const existing = findPlace.get(regionId, c.city);
+        const aliasTarget = LEGACY_ALIASES[`${reg.name}::${c.city}`];
+        const existing = findPlace.get(regionId, c.city) || (aliasTarget ? findPlace.get(regionId, aliasTarget) : null);
         const category = c.category || 'Heritage';
         const bestSeason = c.bestSeason || 'Oct–Mar';
         const recDays = Number(c.recommendedDays) || 2;
@@ -528,14 +545,16 @@ function syncAtlasExpansion(db) {
 
         if (existing) {
           placeId = existing.id;
-          updatePlaceMeta.run(summary, category, bestSeason, recDays, c.lat ?? null, c.lng ?? null, placeId);
+          // Keep curated unique city photo if already set; replace generic reused landmark photo with real city photo!
+          const nextImg = isGenericReusedUrl(existing.img) ? lookupCityPhoto(reg.name, c.city, category) : existing.img;
+          updatePlaceMeta.run(summary, category, bestSeason, recDays, nextImg, c.lat ?? null, c.lng ?? null, placeId);
         } else {
           let slug = slugify(c.city);
           if (!slug || findSlug.get(slug)) {
             slug = slugify(`${c.city}-${reg.name}`);
           }
           if (findSlug.get(slug)) continue;
-          const img = photoForCategory(category);
+          const img = lookupCityPhoto(reg.name, c.city, category);
           const rating = Number((4.4 + ((c.city.charCodeAt(0) % 5) * 0.1)).toFixed(1));
           const views = 110 + ((c.city.charCodeAt(0) * 13 + (c.spots?.length || 8) * 19) % 450);
           const cost = 2400 + ((c.city.length * 140) % 1800);
@@ -563,6 +582,15 @@ function syncAtlasExpansion(db) {
             );
           }
         }
+      }
+    }
+    // Clean up exact stub duplicates where a region now has 10 richer towns/sectors
+    for (const [rName, stubCity] of DROP_STUB_DUPLICATES) {
+      const rRow = findRegion.get(rName);
+      if (!rRow) continue;
+      const stub = findPlace.get(rRow.id, stubCity);
+      if (stub && countSpots.get(stub.id).c < 7) {
+        db.prepare('DELETE FROM places WHERE id = ?').run(stub.id);
       }
     }
     db.exec('COMMIT');
