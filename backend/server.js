@@ -82,8 +82,11 @@ function createApp(customDb) {
   app.use('/api', createPlannerRouter(db));
   app.use('/api', createAdminRouter(db));
 
-  // Backward-compatible legacy route
-  app.use('/', catalogRouter);
+  // Backward-compatible legacy route (/states only so SPA /places/:slug serves HTML)
+  app.use('/states', (req, res, next) => {
+    req.url = `/states${req.url === '/' ? '' : req.url}`;
+    return catalogRouter(req, res, next);
+  });
 
   // Serve React production build when present
   const buildDir = path.join(__dirname, '..', 'build');
