@@ -476,14 +476,14 @@ function syncAtlasExpansion(db) {
   const atlasRegions = loadAllAtlasRegions();
   if (!atlasRegions.length) return;
 
-  // Fast skip if already expanded & deduplicated (exact 360 cities, zero generic reused photos)
+  // Fast skip if already expanded, deduplicated & using valid /500px- Wikimedia thumbnails
   const stats = db.prepare(`
     SELECT
       (SELECT COUNT(*) FROM places) AS pCount,
       (SELECT COUNT(*) FROM spots WHERE spot_type = 'Face of the City') AS faceCount,
-      (SELECT COUNT(*) FROM places WHERE img LIKE '%pexels-photo-3581368%') AS genericCount
+      (SELECT COUNT(*) FROM places WHERE img LIKE '%pexels-photo-3581368%' OR img LIKE '%/800px-%') AS badImgCount
   `).get();
-  if (stats && stats.pCount === 360 && stats.faceCount >= 350 && stats.genericCount <= 1) return;
+  if (stats && stats.pCount === 360 && stats.faceCount >= 350 && stats.badImgCount === 0) return;
 
   const findRegion = db.prepare('SELECT id FROM regions WHERE name = ?');
   const findPlace = db.prepare('SELECT id, img, summary, views_count FROM places WHERE region_id = ? AND LOWER(city) = LOWER(?)');
@@ -545,8 +545,8 @@ function syncAtlasExpansion(db) {
 
         if (existing) {
           placeId = existing.id;
-          // Keep curated unique city photo if already set; replace generic reused landmark photo with real city photo!
-          const nextImg = isGenericReusedUrl(existing.img) ? lookupCityPhoto(reg.name, c.city, category) : existing.img;
+          const needsNewPhoto = isGenericReusedUrl(existing.img) || String(existing.img || '').includes('/800px-');
+          const nextImg = needsNewPhoto ? lookupCityPhoto(reg.name, c.city, category) : existing.img;
           updatePlaceMeta.run(summary, category, bestSeason, recDays, nextImg, c.lat ?? null, c.lng ?? null, placeId);
         } else {
           let slug = slugify(c.city);
