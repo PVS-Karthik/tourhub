@@ -4,6 +4,7 @@ const { DatabaseSync } = require('node:sqlite');
 const { hashPassword } = require('../middleware/auth');
 const { slugify } = require('../middleware/security');
 const { REGION_META, CITY_META, EXTRA_REGIONS, inferCategory } = require('./seedMetadata');
+const { loadAllAtlasRegions, photoForCategory } = require('../lib/atlas');
 
 let dbInstance = null;
 
@@ -62,6 +63,7 @@ function createDatabase(dbPath) {
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       place_id INTEGER NOT NULL,
       name TEXT NOT NULL,
+      spot_type TEXT NOT NULL DEFAULT 'Highlight',
       entry_fee_inr INTEGER NOT NULL DEFAULT 0,
       avg_duration_hrs REAL NOT NULL DEFAULT 2.0,
       points_json TEXT NOT NULL DEFAULT '[]',
@@ -164,7 +166,7 @@ function createDatabase(dbPath) {
     CREATE INDEX IF NOT EXISTS idx_audit_date ON audit_logs(created_at);
   `);
 
-  // Safe migration for existing SQLite files created before v2.1
+  // Safe migration for existing SQLite files created before v2.1 / v5.0
   try {
     const cols = db.prepare('PRAGMA table_info(itineraries)').all();
     if (!cols.some((c) => c.name === 'share_token')) {
@@ -174,8 +176,17 @@ function createDatabase(dbPath) {
   } catch {
     // ignore if table freshly created with column
   }
+  try {
+    const sCols = db.prepare('PRAGMA table_info(spots)').all();
+    if (!sCols.some((c) => c.name === 'spot_type')) {
+      db.exec("ALTER TABLE spots ADD COLUMN spot_type TEXT NOT NULL DEFAULT 'Highlight'");
+    }
+  } catch {
+    // ignore if already present
+  }
 
   seedIfEmpty(db);
+  syncAtlasExpansion(db);
   return db;
 }
 
@@ -454,6 +465,106 @@ function seedIfEmpty(db) {
       JSON.stringify({ regions: entries.length, seededPlaces: placeIdByCity.size })
     );
 
+    db.exec('COMMIT');
+  } catch (err) {
+    db.exec('ROLLBACK');
+    throw err;
+  }
+}
+
+function syncAtlasExpansion(db) {
+  const atlasRegions = loadAllAtlasRegions();
+  if (!atlasRegions.length) return;
+
+  // Fast skip if already expanded (>= 350 places and spot_type populated)
+  const stats = db.prepare(`
+    SELECT
+      (SELECT COUNT(*) FROM places) AS pCount,
+      (SELECT COUNT(*) FROM spots WHERE spot_type = 'Face of the City') AS faceCount
+  `).get();
+  if (stats && stats.pCount >= 350 && stats.faceCount >= 300) return;
+
+  const findRegion = db.prepare('SELECT id FROM regions WHERE name = ?');
+  const findPlace = db.prepare('SELECT id, img, summary, views_count FROM places WHERE region_id = ? AND LOWER(city) = LOWER(?)');
+  const findSlug = db.prepare('SELECT id FROM places WHERE slug = ?');
+  const insertPlace = db.prepare(`
+    INSERT INTO places (
+      region_id, city, slug, category, img, summary, avg_daily_cost_inr,
+      recommended_days, best_season, rating, review_count, views_count,
+      seo_title, seo_description, is_featured, lat, lng
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, 0, ?, ?)
+  `);
+  const updatePlaceMeta = db.prepare(`
+    UPDATE places
+    SET summary = ?,
+        category = ?,
+        best_season = ?,
+        recommended_days = ?,
+        lat = COALESCE(lat, ?),
+        lng = COALESCE(lng, ?)
+    WHERE id = ?
+  `);
+  const countSpots = db.prepare('SELECT COUNT(*) AS c FROM spots WHERE place_id = ?');
+  const deleteSpots = db.prepare('DELETE FROM spots WHERE place_id = ?');
+  const insertSpot = db.prepare(`
+    INSERT INTO spots (place_id, name, spot_type, entry_fee_inr, avg_duration_hrs, points_json)
+    VALUES (?, ?, ?, ?, ?, ?)
+  `);
+
+  db.exec('BEGIN');
+  try {
+    for (const reg of atlasRegions) {
+      const rRow = findRegion.get(reg.name);
+      if (!rRow) continue;
+      const regionId = rRow.id;
+
+      for (const c of reg.cities || []) {
+        const existing = findPlace.get(regionId, c.city);
+        const category = c.category || 'Heritage';
+        const bestSeason = c.bestSeason || 'Oct–Mar';
+        const recDays = Number(c.recommendedDays) || 2;
+        const summary = c.overview || `${c.city} in ${reg.name} — explore iconic landmarks, famous temples, local bazaars & shopping.`;
+        let placeId;
+
+        if (existing) {
+          placeId = existing.id;
+          updatePlaceMeta.run(summary, category, bestSeason, recDays, c.lat ?? null, c.lng ?? null, placeId);
+        } else {
+          let slug = slugify(c.city);
+          if (!slug || findSlug.get(slug)) {
+            slug = slugify(`${c.city}-${reg.name}`);
+          }
+          if (findSlug.get(slug)) continue;
+          const img = photoForCategory(category);
+          const rating = Number((4.4 + ((c.city.charCodeAt(0) % 5) * 0.1)).toFixed(1));
+          const views = 110 + ((c.city.charCodeAt(0) * 13 + (c.spots?.length || 8) * 19) % 450);
+          const cost = 2400 + ((c.city.length * 140) % 1800);
+          const seoTitle = `${c.city} Travel Guide (${reg.name}) — Landmarks, Temples, Malls & Best Time | TourHub`;
+          const seoDesc = summary.slice(0, 155);
+          const res = insertPlace.run(
+            regionId, c.city, slug, category, img, summary, cost, recDays, bestSeason,
+            rating, views, seoTitle, seoDesc, c.lat ?? null, c.lng ?? null
+          );
+          placeId = Number(res.lastInsertRowid);
+        }
+
+        const sc = countSpots.get(placeId).c;
+        const atlasSpots = c.spots || [];
+        if (atlasSpots.length >= 7 && sc < 7) {
+          deleteSpots.run(placeId);
+          for (const s of atlasSpots) {
+            insertSpot.run(
+              placeId,
+              s.name,
+              s.type || 'Highlight',
+              Number(s.entryFeeInr) || 0,
+              Number(s.avgDurationHrs) || 2.0,
+              JSON.stringify(s.points || [])
+            );
+          }
+        }
+      }
+    }
     db.exec('COMMIT');
   } catch (err) {
     db.exec('ROLLBACK');

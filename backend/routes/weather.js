@@ -98,62 +98,79 @@ async function fetchBatchWeather(db) {
 
   if (!places.length) return { available: false, bySlug: {}, severeAlerts: [] };
 
-  const lats = places.map((p) => p.lat.toFixed(3)).join(',');
-  const lngs = places.map((p) => p.lng.toFixed(3)).join(',');
-  const url = `https://api.open-meteo.com/v1/forecast?latitude=${lats}&longitude=${lngs}&current=temperature_2m,relative_humidity_2m,weather_code,wind_speed_10m&timezone=Asia%2FKolkata`;
+  // Chunk into batches of 50 cities in parallel so 360+ destinations never exceed URL limits
+  const CHUNK_SIZE = 50;
+  const chunks = [];
+  for (let i = 0; i < places.length; i += CHUNK_SIZE) {
+    chunks.push(places.slice(i, i + CHUNK_SIZE));
+  }
 
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 9000);
-  const resp = await fetch(url, { signal: controller.signal });
-  clearTimeout(timer);
-  if (!resp.ok) throw new Error(`Open-Meteo batch HTTP ${resp.status}`);
-  const raw = await resp.json();
-  const arr = Array.isArray(raw) ? raw : [raw];
+  const chunkResults = await Promise.all(
+    chunks.map(async (chunk) => {
+      const lats = chunk.map((p) => p.lat.toFixed(3)).join(',');
+      const lngs = chunk.map((p) => p.lng.toFixed(3)).join(',');
+      const url = `https://api.open-meteo.com/v1/forecast?latitude=${lats}&longitude=${lngs}&current=temperature_2m,relative_humidity_2m,weather_code,wind_speed_10m&timezone=Asia%2FKolkata`;
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 9000);
+      try {
+        const resp = await fetch(url, { signal: controller.signal });
+        clearTimeout(timer);
+        if (!resp.ok) return { chunk, arr: [] };
+        const raw = await resp.json();
+        return { chunk, arr: Array.isArray(raw) ? raw : [raw] };
+      } catch {
+        clearTimeout(timer);
+        return { chunk, arr: [] };
+      }
+    })
+  );
 
   const bySlug = {};
   const severeAlerts = [];
   const fetchedAt = new Date().toISOString();
 
-  places.forEach((p, idx) => {
-    const cur = arr[idx]?.current;
-    if (!cur) return;
-    const tempC = Math.round(cur.temperature_2m ?? 0);
-    const windKmh = Math.round(cur.wind_speed_10m ?? 0);
-    const code = cur.weather_code ?? 0;
-    const [condition, icon] = WMO_MAP[code] || ['Fair', '🌤️'];
-    const sev = detectWeatherSeverity(tempC, code, windKmh);
+  for (const { chunk, arr } of chunkResults) {
+    chunk.forEach((p, idx) => {
+      const cur = arr[idx]?.current;
+      if (!cur) return;
+      const tempC = Math.round(cur.temperature_2m ?? 0);
+      const windKmh = Math.round(cur.wind_speed_10m ?? 0);
+      const code = cur.weather_code ?? 0;
+      const [condition, icon] = WMO_MAP[code] || ['Fair', '🌤️'];
+      const sev = detectWeatherSeverity(tempC, code, windKmh);
 
-    bySlug[p.slug] = {
-      tempC,
-      humidity: cur.relative_humidity_2m ?? null,
-      windKmh,
-      code,
-      condition,
-      icon,
-      severity: sev ? sev.level : 'Normal',
-      advisory: sev ? sev.label : null,
-    };
+      bySlug[p.slug] = {
+        tempC,
+        humidity: cur.relative_humidity_2m ?? null,
+        windKmh,
+        code,
+        condition,
+        icon,
+        severity: sev ? sev.level : 'Normal',
+        advisory: sev ? sev.label : null,
+      };
 
-    if (sev) {
-      severeAlerts.push({
-        id: `wx-${p.slug}-${code}`,
-        type: 'Severe Weather',
-        severity: sev.level,
-        city: p.city,
-        slug: p.slug,
-        regionName: p.region_name,
-        title: `${sev.label} in ${p.city} (${p.region_name})`,
-        detail: `Current reading: ${tempC}°C, ${condition}, wind ${windKmh} km/h.`,
-        recommendation: sev.advise,
-        cautionPeriod: '24–72 hours (re-check live forecast before departure)',
-        source: 'Open-Meteo Live Weather',
-        sourceUrl: 'https://open-meteo.com/',
-        detectedAt: cur.time || fetchedAt,
-      });
-    }
-  });
+      if (sev) {
+        severeAlerts.push({
+          id: `wx-${p.slug}-${code}`,
+          type: 'Severe Weather',
+          severity: sev.level,
+          city: p.city,
+          slug: p.slug,
+          regionName: p.region_name,
+          title: `${sev.label} in ${p.city} (${p.region_name})`,
+          detail: `Current reading: ${tempC}°C, ${condition}, wind ${windKmh} km/h.`,
+          recommendation: sev.advise,
+          cautionPeriod: '24–72 hours (re-check live forecast before departure)',
+          source: 'Open-Meteo Live Weather',
+          sourceUrl: 'https://open-meteo.com/',
+          detectedAt: cur.time || fetchedAt,
+        });
+      }
+    });
+  }
 
-  const payload = { available: true, source: 'Open-Meteo Live Weather', fetchedAt, count: Object.keys(bySlug).length, bySlug, severeAlerts };
+  const payload = { available: Object.keys(bySlug).length > 0, source: 'Open-Meteo Live Weather', fetchedAt, count: Object.keys(bySlug).length, bySlug, severeAlerts };
   BATCH_CACHE.savedAt = Date.now();
   BATCH_CACHE.payload = payload;
   return { ...payload, cached: false };

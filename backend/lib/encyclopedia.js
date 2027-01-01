@@ -468,6 +468,8 @@ function inferStyles(category, zone, cityEnc) {
 }
 
 function enrichPlaceGuide(place, regionName, regionZone, existingSpots = []) {
+  const { lookupAtlasCity } = require('./atlas');
+  const atlasCity = lookupAtlasCity(regionName, place.city);
   const reg = REGION_CULTURE[regionName] || {
     food: ['Regional thali & traditional street snacks', 'Seasonal local sweets & masala chai'],
     reach: { air: `Nearest major hub in ${regionName}`, rail: `Main rail junction serving ${place.city}`, road: 'Connected via national & state highways' },
@@ -520,10 +522,12 @@ function enrichPlaceGuide(place, regionName, regionZone, existingSpots = []) {
     );
   }
 
-  const overview = enc?.history
+  const overview = atlasCity?.overview
+    || enc?.history
     || `${place.city} is a standout ${String(place.category || 'cultural').toLowerCase()} destination in ${regionName} (${regionZone} India). Known for ${mergedSpots.slice(0, 3).map((s) => s.name).join(', ')}, it combines distinctive local architecture, cuisine (${reg.food[0]}), and authentic regional character best experienced during ${place.best_season || place.bestSeason}.`;
 
-  const insiderThoughts = enc?.thoughts
+  const insiderThoughts = atlasCity?.thoughts
+    || enc?.thoughts
     || `Spend ${place.recommended_days || place.recommendedDays || 2} unhurried days in ${place.city} during ${place.best_season || place.bestSeason} rather than rushing. Start major outdoor sights before 9 AM for calm lighting and lighter crowds, linger over lunch for ${reg.food[0]}, and leave your final evening open for the local market & sunset viewpoint.`;
 
   return {

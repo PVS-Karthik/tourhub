@@ -12,6 +12,7 @@ function PlaceDetailPage({ notify }) {
   const [place, setPlace] = useState(null);
   const [related, setRelated] = useState([]);
   const [weather, setWeather] = useState(null);
+  const [spotTypeFilter, setSpotTypeFilter] = useState('All');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
@@ -255,22 +256,48 @@ function PlaceDetailPage({ notify }) {
             </div>
           </section>
 
-          {/* Attractions */}
+          {/* Attractions with Type Filter (Face of the City, Famous Temples, Malls & Shopping, etc.) */}
           <section id="attractions" className="panel">
-            <h2 style={{ marginTop: 0 }}>Places to Visit in {place.city} ({spots.length})</h2>
+            <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10, alignItems: 'center', marginBottom: 12 }}>
+              <h2 style={{ margin: 0 }}>Places to Visit in {place.city} ({spots.length})</h2>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                {['All', ...Array.from(new Set(spots.map((s) => s.type).filter(Boolean)))].map((t) => (
+                  <button
+                    key={t}
+                    type="button"
+                    className={`chip${spotTypeFilter === t ? ' active' : ''}`}
+                    style={{ fontSize: '0.76rem', padding: '4px 10px' }}
+                    onClick={() => setSpotTypeFilter(t)}
+                  >
+                    {t === 'Face of the City' ? '🌟 Face of the City'
+                      : t === 'Famous Temple' ? '🛕 Famous Temple'
+                        : t === 'Mall & Shopping' ? '🛍️ Mall & Shopping'
+                          : t === 'Spiritual & Shrine' ? '🙏 Spiritual & Shrine'
+                            : t}
+                  </button>
+                ))}
+              </div>
+            </div>
             <div style={{ display: 'grid', gap: 14 }}>
-              {spots.map((spot, idx) => (
+              {(spotTypeFilter === 'All' ? spots : spots.filter((s) => s.type === spotTypeFilter)).map((spot, idx) => (
                 <div
                   key={spot.id || idx}
                   style={{
-                    border: '1px solid var(--line)',
+                    border: spot.type === 'Face of the City' ? '1.5px solid var(--accent)' : '1px solid var(--line)',
                     borderRadius: 12,
                     padding: 16,
-                    background: 'var(--surface-alt)',
+                    background: spot.type === 'Face of the City' ? '#fffcf5' : 'var(--surface-alt)',
                   }}
                 >
-                  <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
-                    <h3 style={{ margin: 0, fontSize: '1.08rem' }}>{idx + 1}. {spot.name}</h3>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                      <h3 style={{ margin: 0, fontSize: '1.08rem' }}>{idx + 1}. {spot.name}</h3>
+                      {spot.type && (
+                        <span className={`festival-pill`} style={{ fontSize: '0.72rem' }}>
+                          {spot.type === 'Face of the City' ? '🌟 ' : spot.type === 'Famous Temple' ? '🛕 ' : spot.type === 'Mall & Shopping' ? '🛍️ ' : ''}{spot.type}
+                        </span>
+                      )}
+                    </div>
                     <span className="count-pill">
                       {spot.entryFeeInr > 0 ? `Govt. ticket ~${formatINR(spot.entryFeeInr)}` : 'Free / Open access'} · ~{spot.avgDurationHrs || 2} hrs
                     </span>

@@ -319,4 +319,24 @@ describe('TourHub API v2.0', () => {
     assert.ok(dn.json.dayPlans[0].overnight.includes('Overnight'));
     assert.ok(dn.json.dayPlans[4].overnight.includes('Departure'));
   });
+
+  it('TourHub v5.0: ALL 36 States & UTs have >=10 cities each (360+) with Face of City, Temples & Malls', async () => {
+    const regs = await api('/api/regions');
+    assert.equal(regs.status, 200);
+    assert.equal(regs.json.regions.length, 36);
+    const under10 = regs.json.regions.filter((r) => r.placeCount < 10);
+    assert.equal(under10.length, 0, `Regions under 10 cities: ${under10.map((r) => `${r.name}:${r.placeCount}`).join(', ')}`);
+
+    const h = await api('/api/health');
+    assert.ok(h.json.counts.places >= 360, `Expected >=360 places, got ${h.json.counts.places}`);
+    assert.ok(h.json.counts.spots >= 2800, `Expected >=2800 spots, got ${h.json.counts.spots}`);
+
+    const jpr = await api('/api/places/jaipur');
+    assert.equal(jpr.status, 200);
+    assert.ok(jpr.json.place.spots.length >= 7, `Expected >=7 spots in Jaipur, got ${jpr.json.place.spots.length}`);
+    const types = new Set(jpr.json.place.spots.map((s) => s.type));
+    assert.ok(types.has('Face of the City'), 'Jaipur missing Face of the City');
+    assert.ok(types.has('Mall & Shopping'), 'Jaipur missing Mall & Shopping');
+    assert.ok(types.has('Famous Temple') || types.has('Spiritual & Shrine'), 'Jaipur missing Temple/Shrine');
+  });
 });

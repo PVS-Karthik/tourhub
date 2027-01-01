@@ -141,7 +141,7 @@ function createCatalogRouter(db) {
     const minRating = Number(req.query.minRating);
     const sort = cleanString(req.query.sort, 25) || 'popular';
     const page = Math.max(1, parseInt(req.query.page, 10) || 1);
-    const limit = Math.min(60, Math.max(1, parseInt(req.query.limit, 10) || 12));
+    const limit = Math.min(400, Math.max(1, parseInt(req.query.limit, 10) || 12));
     const offset = (page - 1) * limit;
 
     const conditions = [];
@@ -316,7 +316,7 @@ function createCatalogRouter(db) {
     }
 
     const spots = db
-      .prepare('SELECT id, name, entry_fee_inr, avg_duration_hrs, points_json FROM spots WHERE place_id = ? ORDER BY id ASC')
+      .prepare('SELECT id, name, spot_type, entry_fee_inr, avg_duration_hrs, points_json FROM spots WHERE place_id = ? ORDER BY id ASC')
       .all(row.id)
       .map((s) => {
         let points = [];
@@ -328,6 +328,7 @@ function createCatalogRouter(db) {
         return {
           id: s.id,
           name: s.name,
+          type: s.spot_type || 'Highlight',
           entryFeeInr: s.entry_fee_inr,
           avgDurationHrs: s.avg_duration_hrs,
           points,

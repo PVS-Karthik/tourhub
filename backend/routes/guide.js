@@ -9,7 +9,7 @@ const {
 } = require('../lib/encyclopedia');
 
 function getPlaceSpotsMap(db) {
-  const rows = db.prepare('SELECT id, place_id, name, entry_fee_inr, avg_duration_hrs, points_json FROM spots ORDER BY id ASC').all();
+  const rows = db.prepare('SELECT id, place_id, name, spot_type, entry_fee_inr, avg_duration_hrs, points_json FROM spots ORDER BY id ASC').all();
   const map = new Map();
   for (const s of rows) {
     if (!map.has(s.place_id)) map.set(s.place_id, []);
@@ -18,6 +18,7 @@ function getPlaceSpotsMap(db) {
     map.get(s.place_id).push({
       id: s.id,
       name: s.name,
+      type: s.spot_type || 'Highlight',
       entryFeeInr: s.entry_fee_inr,
       avgDurationHrs: s.avg_duration_hrs,
       points,
