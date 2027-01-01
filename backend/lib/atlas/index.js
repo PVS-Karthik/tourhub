@@ -13,11 +13,15 @@ const CATEGORY_PHOTOS = {
   Beach: 'https://images.pexels.com/photos/1450353/pexels-photo-1450353.jpeg?auto=compress&cs=tinysrgb&w=900',
 };
 
+const north = require('./north');
+const south = require('./south');
+const westCentral = require('./westCentral');
+const eastNortheast = require('./eastNortheast');
+
 function loadAllAtlasRegions() {
   const packs = [];
-  for (const modName of ['./north', './south', './westCentral', './eastNortheast']) {
-    const mod = require(modName);
-    const raw = mod.REGIONS;
+  for (const mod of [north, south, westCentral, eastNortheast]) {
+    const raw = mod && mod.REGIONS;
     if (Array.isArray(raw)) {
       packs.push(...raw);
     } else if (raw && typeof raw === 'object') {
